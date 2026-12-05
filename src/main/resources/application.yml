@@ -1,0 +1,37 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: gilchingu-backend
+  config:
+    # backend/.env 파일이 있으면 키 값을 읽어온다 (.env.example 참고)
+    import: optional:file:.env[.properties]
+  datasource:
+    url: jdbc:mysql://localhost:3306/gilchingu?serverTimezone=Asia/Seoul&characterEncoding=UTF-8
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: none        # 테이블은 db/schema.sql 로 만든다
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+
+gilchingu:
+  # 프론트엔드 주소 (CORS 허용)
+  frontend-origin: ${FRONTEND_ORIGIN:http://localhost:3000}
+  # 지원 지역: 안양시 대략 범위 (위도·경도)
+  service-area:
+    min-lat: 37.355
+    max-lat: 37.445
+    min-lng: 126.885
+    max-lng: 127.000
+  kakao:
+    rest-api-key: ${KAKAO_REST_API_KEY:}
+  tmap:
+    app-key: ${TMAP_APP_KEY:}
+  elevation:
+    # 경사를 계산할 때 경로 위 고도를 재는 간격(m)
+    sample-interval-m: 25
