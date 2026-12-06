@@ -46,11 +46,13 @@ public class RouteService {
     private final BarrierService barrierService;
     private final VerifiedSlopeRepository verifiedSlopeRepository;
     private final MemberService memberService;
+    private final com.gilchingu.area.ServiceRegion region;
 
     public RouteService(GilchinguProperties properties, TmapPedestrianClient tmapClient,
                         ElevationService elevationClient, SlopeClassifier slopeClassifier,
                         BarrierService barrierService, VerifiedSlopeRepository verifiedSlopeRepository,
-                        MemberService memberService) {
+                        MemberService memberService, com.gilchingu.area.ServiceRegion region) {
+        this.region = region;
         this.properties = properties;
         this.tmapClient = tmapClient;
         this.elevationClient = elevationClient;
@@ -66,8 +68,7 @@ public class RouteService {
     public RouteSearchResponse search(RouteRequest request, Long memberId) {
         LatLng origin = request.origin().toLatLng();
         LatLng destination = request.destination().toLatLng();
-        GilchinguProperties.ServiceArea area = properties.serviceArea();
-        if (!area.contains(origin.lat(), origin.lng()) || !area.contains(destination.lat(), destination.lng())) {
+        if (!region.contains(origin) || !region.contains(destination)) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "OUT_OF_SERVICE_AREA",
                     "지금은 경기도 안양시 안에서만 길을 찾을 수 있어요.");
         }

@@ -42,11 +42,13 @@ public class ReportService {
     private final MemberRepository memberRepository;
     private final PhotoStorage photoStorage;
     private final GilchinguProperties properties;
+    private final com.gilchingu.area.ServiceRegion region;
 
     public ReportService(ReportRepository reportRepository, BarrierRepository barrierRepository,
                          VerifiedSlopeRepository verifiedSlopeRepository, MemberService memberService,
                          MemberRepository memberRepository, PhotoStorage photoStorage,
-                         GilchinguProperties properties) {
+                         GilchinguProperties properties, com.gilchingu.area.ServiceRegion region) {
+        this.region = region;
         this.reportRepository = reportRepository;
         this.barrierRepository = barrierRepository;
         this.verifiedSlopeRepository = verifiedSlopeRepository;
@@ -58,7 +60,7 @@ public class ReportService {
 
     public ReportResponse create(Long memberId, CreateReportRequest req, MultipartFile photo) {
         memberService.get(memberId);
-        if (!properties.serviceArea().contains(req.lat(), req.lng())) {
+        if (!region.contains(req.lat(), req.lng())) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "OUT_OF_SERVICE_AREA",
                     "지금은 경기도 안양시 안의 장소만 제보할 수 있어요.");
         }

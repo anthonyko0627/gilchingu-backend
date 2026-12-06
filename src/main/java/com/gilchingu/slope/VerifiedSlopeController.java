@@ -30,8 +30,11 @@ public class VerifiedSlopeController {
 
     private final VerifiedSlopeRepository repository;
     private final GilchinguProperties properties;
+    private final com.gilchingu.area.ServiceRegion region;
 
-    public VerifiedSlopeController(VerifiedSlopeRepository repository, GilchinguProperties properties) {
+    public VerifiedSlopeController(VerifiedSlopeRepository repository, GilchinguProperties properties,
+                                   com.gilchingu.area.ServiceRegion region) {
+        this.region = region;
         this.repository = repository;
         this.properties = properties;
     }
@@ -44,7 +47,7 @@ public class VerifiedSlopeController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public Response create(@Valid @RequestBody Request request) {
-        if (!properties.serviceArea().contains(request.lat(), request.lng())) {
+        if (!region.contains(request.lat(), request.lng())) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "OUT_OF_SERVICE_AREA", "지원 지역(안양시) 밖의 위치예요.");
         }
         return Response.from(repository.save(VerifiedSlope.of(request.placeName(), request.lat(), request.lng(),

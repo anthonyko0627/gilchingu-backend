@@ -21,8 +21,10 @@ public class KakaoLocalClient {
 
     private final RestClient restClient;
     private final GilchinguProperties properties;
+    private final com.gilchingu.area.ServiceRegion region;
 
-    public KakaoLocalClient(RestClient.Builder builder, GilchinguProperties properties) {
+    public KakaoLocalClient(RestClient.Builder builder, GilchinguProperties properties, com.gilchingu.area.ServiceRegion region) {
+        this.region = region;
         this.restClient = builder.baseUrl("https://dapi.kakao.com").build();
         this.properties = properties;
     }
@@ -33,8 +35,8 @@ public class KakaoLocalClient {
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "KAKAO_KEY_MISSING",
                     "장소 검색 키(KAKAO_REST_API_KEY)가 설정되지 않았어요.");
         }
-        GilchinguProperties.ServiceArea area = properties.serviceArea();
-        String rect = area.minLng() + "," + area.minLat() + "," + area.maxLng() + "," + area.maxLat();
+        double[] box = region.box();
+        String rect = box[1] + "," + box[0] + "," + box[3] + "," + box[2];
 
         KakaoKeywordResponse body;
         try {
@@ -61,7 +63,9 @@ public class KakaoLocalClient {
         if (body == null || body.documents() == null) {
             return List.of();
         }
-        return body.documents().stream().map(KakaoDocument::toResponse).toList();
+        // 사각형 안이어도 안양시 밖(군포·의왕 등) 장소는 뺀다
+        return body.documents().stream().map(KakaoDocument::toResponse)
+                .filter(p -> region.contains(p.lat(), p.lng())).toList();
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

@@ -38,10 +38,14 @@ gilchingu:
   frontend-origin: ${FRONTEND_ORIGIN:http://localhost:3000}
   # 지원 지역: 안양시 대략 범위 (위도·경도)
   service-area:
-    min-lat: 37.355
-    max-lat: 37.445
-    min-lng: 126.885
-    max-lng: 127.000
+    # 안양시 실제 경계 (OpenStreetMap). 파일을 못 읽으면 아래 사각형으로 판단
+    boundary: classpath:geo/anyang-boundary.geojson
+    # 경계 바로 바깥 이 거리(m)까지는 안으로 본다 (역 출구·건물 입구가 경계에 걸친 경우)
+    edge-margin-m: 50
+    min-lat: 37.356
+    max-lat: 37.451
+    min-lng: 126.869
+    max-lng: 126.984
   kakao:
     rest-api-key: ${KAKAO_REST_API_KEY:}
   tmap:

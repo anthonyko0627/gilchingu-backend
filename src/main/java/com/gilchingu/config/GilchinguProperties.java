@@ -19,10 +19,12 @@ public record GilchinguProperties(
         Upload upload,
         Barrier barrier
 ) {
-    public record ServiceArea(double minLat, double maxLat, double minLng, double maxLng) {
-        public boolean contains(double lat, double lng) {
-            return lat >= minLat && lat <= maxLat && lng >= minLng && lng <= maxLng;
-        }
+    /**
+     * 지원 지역. boundary: 실제 경계 GeoJSON 위치(classpath:...). 비어 있거나 없으면 사각형(min/max)으로 판단.
+     * edgeMarginM: 경계 바로 바깥 이 거리(m) 안도 지원 지역으로 본다. 판단은 {@link com.gilchingu.area.ServiceRegion}.
+     */
+    public record ServiceArea(double minLat, double maxLat, double minLng, double maxLng, String boundary,
+                              double edgeMarginM) {
     }
 
     public record Kakao(String restApiKey) {

@@ -72,6 +72,10 @@ IntelliJ에서는 이 폴더를 열고 `GilchinguApplication`을 실행해도 �
 
 화면에는 출처 "고도 데이터: 국토지리정보원"을 표시해요.
 
+### 지원 지역 경계
+
+안양시 실제 행정 경계(`src/main/resources/geo/anyang-boundary.geojson`, © OpenStreetMap 기여자, ODbL)로 경로·제보·장소 검색·장벽 가져오기의 지역을 판단해요. 경계 바깥 50m(`gilchingu.service-area.edge-margin-m`)까지는 안으로 봐요. 파일을 못 읽으면 `application.yml`의 사각형으로 판단해요.
+
 ### 계단·엘리베이터 데이터 (OpenStreetMap)
 
 관리자가 `POST /api/admin/barriers/import-osm` 을 부르면 안양 범위의 계단(선)·엘리베이터·높은 턱을 가져와 이동장벽(`source: OSM`)으로 넣어요.
@@ -146,7 +150,7 @@ IntelliJ에서는 이 폴더를 열고 `GilchinguApplication`을 실행해도 �
 
 | code | 뜻 |
 |---|---|
-| `OUT_OF_SERVICE_AREA` | 안양시 밖 |
+| `OUT_OF_SERVICE_AREA` | 안양시 밖 (실제 행정 경계 기준, 경계 바깥 50m까지는 안으로 봐요) |
 | `ROUTE_NOT_FOUND` | 갈 수 있는 길이 없음 |
 | `LOGIN_REQUIRED` / `FORBIDDEN` | 로그인 필요 / 권한 없음 |
 | `TMAP_KEY_MISSING`, `KAKAO_KEY_MISSING`, `GOOGLE_CLIENT_ID_MISSING` | 키를 아직 안 넣음 |
@@ -164,7 +168,7 @@ IntelliJ에서는 이 폴더를 열고 `GilchinguApplication`을 실행해도 �
 
 - [ ] 실제 키(T맵·카카오·구글·행안부)를 넣고 실제 응답 확인
 - [ ] 안양시 공공데이터(계단·엘리베이터 등)를 CSV로 정리해서 넣기
-- [ ] 지원 지역을 사각형 대신 안양시 실제 경계로 판단
+- [x] 지원 지역을 사각형 대신 안양시 실제 경계로 판단
 - [x] 회원 탈퇴 (`DELETE /api/me`)
 - [ ] 배포: 서버 올릴 곳, 제보 사진 저장소(지금은 서버 폴더)
 

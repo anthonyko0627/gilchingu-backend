@@ -20,8 +20,11 @@ public class BarrierService {
     private final BarrierRepository repository;
     private final GilchinguProperties properties;
     private final OverpassClient overpass;
+    private final com.gilchingu.area.ServiceRegion region;
 
-    public BarrierService(BarrierRepository repository, GilchinguProperties properties, OverpassClient overpass) {
+    public BarrierService(BarrierRepository repository, GilchinguProperties properties, OverpassClient overpass,
+                          com.gilchingu.area.ServiceRegion region) {
+        this.region = region;
         this.repository = repository;
         this.properties = properties;
         this.overpass = overpass;
@@ -85,7 +88,7 @@ public class BarrierService {
         int deleted = replace ? repository.deleteBySource(Barrier.SOURCE_PUBLIC_DATA) : 0;
         List<Barrier> toSave = new ArrayList<>();
         for (BarrierCsv.Row row : parsed.rows()) {
-            if (!properties.serviceArea().contains(row.lat(), row.lng())) {
+            if (!region.contains(row.lat(), row.lng())) {
                 errors.add(new BarrierCsv.LineError(row.line(), "지원 지역(안양시) 밖이에요."));
                 continue;
             }
@@ -100,9 +103,8 @@ public class BarrierService {
      * OpenStreetMap 에서 안양 범위의 계단·엘리베이터·턱을 읽는다. (DB 트랜잭션 밖: 외부 호출이 길 수 있음)
      */
     public List<OsmBarriers.Item> fetchOsm() {
-        GilchinguProperties.ServiceArea area = properties.serviceArea();
-        return OsmBarriers.parse(overpass.query(
-                OsmBarriers.query(area.minLat(), area.minLng(), area.maxLat(), area.maxLng())));
+        double[] box = region.box();
+        return OsmBarriers.parse(overpass.query(OsmBarriers.query(box[0], box[1], box[2], box[3])));
     }
 
     /**
@@ -113,7 +115,7 @@ public class BarrierService {
     public OsmImportResult saveOsm(List<OsmBarriers.Item> items) {
         int deleted = repository.deleteBySource(Barrier.SOURCE_OSM);
         List<Barrier> toSave = items.stream()
-                .filter(i -> properties.serviceArea().contains(i.lat(), i.lng()))
+                .filter(i -> region.contains(i.lat(), i.lng()))
                 .map(i -> {
                     Barrier b = Barrier.of(i.type(), i.placeName(), i.lat(), i.lng(), i.detail(), i.available(),
                             Barrier.SOURCE_OSM, null);
@@ -130,7 +132,7 @@ public class BarrierService {
     }
 
     private void checkArea(double lat, double lng) {
-        if (!properties.serviceArea().contains(lat, lng)) {
+        if (!region.contains(lat, lng)) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "OUT_OF_SERVICE_AREA",
                     "지원 지역(안양시) 밖의 위치예요.");
         }
