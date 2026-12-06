@@ -97,8 +97,13 @@ public class RouteService {
         List<LatLng> allPoints = unique.values().stream().flatMap(r -> r.path().stream()).toList();
         double[] box = GeoUtils.boundingBox(allPoints, LOOKUP_MARGIN_M);
         List<BarrierPoint> barriers = barrierService.inBox(box[0], box[1], box[2], box[3]).stream()
-                .map(b -> new BarrierPoint(b.getId(), b.barrierType(), b.getPlaceName(), new LatLng(b.lat(), b.lng()),
-                        Boolean.TRUE.equals(b.getAvailable()), b.getDetail(), b.getSource()))
+                .map(b -> {
+                    double[] line = b.line();
+                    return new BarrierPoint(b.getId(), b.barrierType(), b.getPlaceName(), new LatLng(b.lat(), b.lng()),
+                            Boolean.TRUE.equals(b.getAvailable()), b.getDetail(), b.getSource(),
+                            line == null ? null : new LatLng(line[0], line[1]),
+                            line == null ? null : new LatLng(line[2], line[3]));
+                })
                 .toList();
         List<VerifiedPoint> verified = verifiedSlopeRepository.findByLatitudeBetweenAndLongitudeBetween(
                         Decimals.coord(box[0]), Decimals.coord(box[1]), Decimals.coord(box[2]), Decimals.coord(box[3]))

@@ -21,6 +21,8 @@ public class Barrier {
 
     public static final String SOURCE_PUBLIC_DATA = "PUBLIC_DATA";
     public static final String SOURCE_REPORT = "REPORT";
+    /** OpenStreetMap 에서 가져온 것 (© OpenStreetMap 기여자, ODbL) */
+    public static final String SOURCE_OSM = "OSM";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -43,10 +45,23 @@ public class Barrier {
     @Column(length = 500)
     private String detail;
 
+    /** 선으로 된 장벽(계단 등)의 시작·끝. 점 장벽은 null */
+    @Column(name = "from_latitude", precision = 10, scale = 7)
+    private BigDecimal fromLatitude;
+
+    @Column(name = "from_longitude", precision = 10, scale = 7)
+    private BigDecimal fromLongitude;
+
+    @Column(name = "to_latitude", precision = 10, scale = 7)
+    private BigDecimal toLatitude;
+
+    @Column(name = "to_longitude", precision = 10, scale = 7)
+    private BigDecimal toLongitude;
+
     @Column(nullable = false)
     private Boolean available;
 
-    /** PUBLIC_DATA / REPORT */
+    /** PUBLIC_DATA / REPORT / OSM */
     @Column(nullable = false, length = 20)
     private String source;
 
@@ -72,6 +87,24 @@ public class Barrier {
         b.source = source;
         b.reportId = reportId;
         return b;
+    }
+
+    /** 선으로 된 장벽: 위치(lat·lng)는 선의 가운데, from·to 는 양 끝 */
+    public Barrier withLine(double fromLat, double fromLng, double toLat, double toLng) {
+        this.fromLatitude = Decimals.coord(fromLat);
+        this.fromLongitude = Decimals.coord(fromLng);
+        this.toLatitude = Decimals.coord(toLat);
+        this.toLongitude = Decimals.coord(toLng);
+        return this;
+    }
+
+    public boolean hasLine() {
+        return fromLatitude != null && fromLongitude != null && toLatitude != null && toLongitude != null;
+    }
+
+    public double[] line() {
+        return hasLine() ? new double[] {fromLatitude.doubleValue(), fromLongitude.doubleValue(),
+                toLatitude.doubleValue(), toLongitude.doubleValue()} : null;
     }
 
     /** null 인 값은 그대로 둔다. */

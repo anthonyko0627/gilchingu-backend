@@ -81,6 +81,22 @@ public final class GeoUtils {
         return total;
     }
 
+    /** 선을 따라 distanceM 만큼 간 지점 (선 길이를 넘으면 끝점) */
+    public static LatLng pointAlong(List<LatLng> path, double distanceM) {
+        double left = distanceM;
+        for (int i = 1; i < path.size(); i++) {
+            LatLng from = path.get(i - 1);
+            LatLng to = path.get(i);
+            double segment = distanceM(from, to);
+            if (segment > 0 && left <= segment) {
+                double t = left / segment;
+                return new LatLng(from.lat() + (to.lat() - from.lat()) * t, from.lng() + (to.lng() - from.lng()) * t);
+            }
+            left -= segment;
+        }
+        return path.get(path.size() - 1);
+    }
+
     public static List<LatLng> resample(List<LatLng> path, double intervalM) {
         List<LatLng> result = new ArrayList<>();
         if (path.isEmpty()) {

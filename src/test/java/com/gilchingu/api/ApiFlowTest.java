@@ -37,6 +37,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.gilchingu.barrier.OverpassClient;
 import com.gilchingu.auth.GoogleTokenVerifier;
 import com.gilchingu.auth.GoogleUser;
 import com.gilchingu.route.LatLng;
@@ -71,6 +72,8 @@ class ApiFlowTest {
     TmapPedestrianClient tmap;
     @MockBean
     OpenMeteoElevationClient elevation;
+    @MockBean
+    OverpassClient overpass;
 
     @BeforeEach
     void setUp() {
@@ -374,6 +377,43 @@ class ApiFlowTest {
         mvc.perform(auth(multipart("/api/admin/barriers/import").file(file).param("replace", "true"), admin))
                 .andExpect(jsonPath("$.deletedBefore").value(1));
         mvc.perform(get("/api/barriers")).andExpect(jsonPath("$", hasSize(1)));
+    }
+
+    @Test
+    void 관리자는_OpenStreetMap_계단과_엘리베이터를_가져오고_경로에_쓰인다() throws Exception {
+        String admin = login("admin-token");
+        double midLat = START.lat() + 200 * M;
+        String osm = "{\"elements\":["
+                + "{\"type\":\"way\",\"id\":1,\"geometry\":[{\"lat\":" + (midLat - 10 * M) + ",\"lon\":126.95},{\"lat\":" + (midLat + 10 * M) + ",\"lon\":126.95}],"
+                + "\"tags\":{\"highway\":\"steps\",\"step_count\":\"12\",\"handrail\":\"yes\"}},"
+                + "{\"type\":\"node\",\"id\":2,\"lat\":37.3943,\"lon\":126.9637,\"tags\":{\"highway\":\"elevator\",\"level\":\"0;-1\"}},"
+                + "{\"type\":\"node\",\"id\":3,\"lat\":37.3943,\"lon\":126.9638,\"tags\":{\"kerb\":\"lowered\"}},"
+                + "{\"type\":\"way\",\"id\":4,\"center\":{\"lat\":37.5665,\"lon\":126.978},\"tags\":{\"highway\":\"steps\"}}"
+                + "]}";
+        when(overpass.query(anyString())).thenReturn(json.readTree(osm));
+
+        mvc.perform(auth(post("/api/admin/barriers/import-osm"), login("user-token")))
+                .andExpect(status().isForbidden());
+        mvc.perform(auth(post("/api/admin/barriers/import-osm"), admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stairs").value(1))
+                .andExpect(jsonPath("$.elevators").value(1))
+                .andExpect(jsonPath("$.curbs").value(0));
+        mvc.perform(get("/api/barriers").param("type", "STAIRS"))
+                .andExpect(jsonPath("$[0].source").value("OSM"))
+                .andExpect(jsonPath("$[0].detail").value("12칸 · 손잡이 있음 · OSM way/1"));
+
+        // 경로 한가운데의 계단: 계단을 피하는 조건이면 조건 초과
+        mvc.perform(post("/api/routes").contentType(MediaType.APPLICATION_JSON)
+                        .content(routeRequest("{\"maxSlopeLevel\":5,\"avoidStairs\":true}")))
+                .andExpect(jsonPath("$.noMatchingRoute").value(true))
+                .andExpect(jsonPath("$.routes[0].stairsCount").value(1))
+                .andExpect(jsonPath("$.routes[0].warnings", hasItem("계단 1곳 포함")));
+
+        // 다시 가져오면 OSM 장벽만 새로 바뀐다
+        mvc.perform(auth(post("/api/admin/barriers/import-osm"), admin))
+                .andExpect(jsonPath("$.deletedBefore").value(2));
+        mvc.perform(get("/api/barriers")).andExpect(jsonPath("$", hasSize(2)));
     }
 
     // ---------- 회원 탈퇴 ----------

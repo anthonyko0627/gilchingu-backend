@@ -19,10 +19,12 @@ public class BarrierService {
 
     private final BarrierRepository repository;
     private final GilchinguProperties properties;
+    private final OverpassClient overpass;
 
-    public BarrierService(BarrierRepository repository, GilchinguProperties properties) {
+    public BarrierService(BarrierRepository repository, GilchinguProperties properties, OverpassClient overpass) {
         this.repository = repository;
         this.properties = properties;
+        this.overpass = overpass;
     }
 
     /**
@@ -94,6 +96,39 @@ public class BarrierService {
         return new ImportResult(toSave.size(), deleted, errors);
     }
 
+    /**
+     * OpenStreetMap 에서 안양 범위의 계단·엘리베이터·턱을 읽는다. (DB 트랜잭션 밖: 외부 호출이 길 수 있음)
+     */
+    public List<OsmBarriers.Item> fetchOsm() {
+        GilchinguProperties.ServiceArea area = properties.serviceArea();
+        return OsmBarriers.parse(overpass.query(
+                OsmBarriers.query(area.minLat(), area.minLng(), area.maxLat(), area.maxLng())));
+    }
+
+    /**
+     * 전에 가져온 OSM 장벽은 지우고 새로 넣는다. (공공데이터·제보로 생긴 장벽은 그대로)
+     * 그래서 관리자가 OSM 장벽을 고친 내용은 다시 가져오면 사라진다. 고칠 일이 있으면 OpenStreetMap 에서 고친다.
+     */
+    @Transactional
+    public OsmImportResult saveOsm(List<OsmBarriers.Item> items) {
+        int deleted = repository.deleteBySource(Barrier.SOURCE_OSM);
+        List<Barrier> toSave = items.stream()
+                .filter(i -> properties.serviceArea().contains(i.lat(), i.lng()))
+                .map(i -> {
+                    Barrier b = Barrier.of(i.type(), i.placeName(), i.lat(), i.lng(), i.detail(), i.available(),
+                            Barrier.SOURCE_OSM, null);
+                    return i.line() == null ? b : b.withLine(i.line()[0], i.line()[1], i.line()[2], i.line()[3]);
+                })
+                .toList();
+        repository.saveAll(toSave);
+        return new OsmImportResult(count(toSave, BarrierType.STAIRS), count(toSave, BarrierType.ELEVATOR),
+                count(toSave, BarrierType.CURB), deleted);
+    }
+
+    private static int count(List<Barrier> list, BarrierType type) {
+        return (int) list.stream().filter(b -> b.barrierType() == type).count();
+    }
+
     private void checkArea(double lat, double lng) {
         if (!properties.serviceArea().contains(lat, lng)) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "OUT_OF_SERVICE_AREA",
@@ -124,5 +159,9 @@ public class BarrierService {
     }
 
     public record ImportResult(int imported, int deletedBefore, List<BarrierCsv.LineError> errors) {
+    }
+
+    /** OSM 가져오기 결과: 종류별 개수와 지운 이전 OSM 장벽 수 */
+    public record OsmImportResult(int stairs, int elevators, int curbs, int deletedBefore) {
     }
 }

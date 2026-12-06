@@ -48,6 +48,32 @@ class RouteBarrierTest {
         assertEquals(50, GeoUtils.distanceToPathM(north(450, 0), List.of(start, end)), 0.2); // 끝점 너머
     }
 
+    private BarrierPoint stairsLine(long id, LatLng from, LatLng to) {
+        LatLng mid = new LatLng((from.lat() + to.lat()) / 2, (from.lng() + to.lng()) / 2);
+        return new BarrierPoint(id, BarrierType.STAIRS, "계단" + id, mid, true, null, "OSM", from, to);
+    }
+
+    @Test
+    void 경로와_나란한_계단만_경로_위_계단으로_센다() {
+        List<BarrierPoint> barriers = List.of(
+                stairsLine(1, north(100, 2), north(115, 2)),  // 경로를 따라 올라가는 계단 (나란함)
+                stairsLine(2, north(200, 1), north(201, 12)), // 경로에서 옆으로 내려가는 계단 (수직)
+                stairsLine(3, north(300, 3), north(310, 40)));// 한쪽 끝이 멀리 (40m)
+        RouteBarrierAnalyzer.Result r = RouteBarrierAnalyzer.analyze(straight(0, List.of()), barriers, strict, 15, 40);
+        assertEquals(1, r.stairsCount());
+        assertEquals(1, r.barriers().size());
+        assertEquals(1L, r.barriers().get(0).id());
+    }
+
+    @Test
+    void 짧은_계단은_점처럼_본다() {
+        // 2m 짜리는 방향을 믿기 어려워서 가운데 점이 경로에서 15m 안이면 센다
+        BarrierPoint shortStairs = stairsLine(1, north(100, 5), north(100, 7));
+        RouteBarrierAnalyzer.Result r = RouteBarrierAnalyzer.analyze(straight(0, List.of()), List.of(shortStairs),
+                strict, 15, 40);
+        assertEquals(1, r.stairsCount());
+    }
+
     @Test
     void 단차_피함이면_경로_위_단차는_조건_위반() {
         List<BarrierPoint> barriers = List.of(

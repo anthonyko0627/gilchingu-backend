@@ -43,6 +43,7 @@ mysql -u root -p < db/seed.sql
 ```bash
 mysql -u root -p < db/migration/V2__login_saved_report.sql   # v1 → v2
 mysql -u root -p < db/migration/V3__member_withdrawal.sql    # v2 → v3 (회원 탈퇴)
+mysql -u root -p < db/migration/V4__barrier_line.sql          # v3 → v4 (계단을 선으로 저장)
 ```
 
 테스트 배포 DB는 TiDB Cloud Starter(무료, 도쿄)를 써요. 접속 정보는 `.env`의 `DB_URL`·`DB_USERNAME`·`DB_PASSWORD`에 넣어요. 연결 풀은 TiDB가 오래된 연결을 끊는 것에 맞춰 `application.yml`에 설정해 뒀어요.
@@ -70,6 +71,14 @@ IntelliJ에서는 이 폴더를 열고 `GilchinguApplication`을 실행해도 �
 3. 서버를 켜면 로그에 `공개DEM 37612.img 을 읽었어요: 254x316 칸, 90.0m 격자`가 나와요. 파일이 없으면 Open-Meteo만 써요.
 
 화면에는 출처 "고도 데이터: 국토지리정보원"을 표시해요.
+
+### 계단·엘리베이터 데이터 (OpenStreetMap)
+
+관리자가 `POST /api/admin/barriers/import-osm` 을 부르면 안양 범위의 계단(선)·엘리베이터·높은 턱을 가져와 이동장벽(`source: OSM`)으로 넣어요.
+
+- 계단은 시작·끝 좌표까지 저장해서, **양 끝이 모두 경로 가까이 있고 경로와 나란할 때만** 경로 위 계단으로 세요. 다리·둑길에서 옆으로 내려가는 계단은 세지 않아요.
+- 다시 가져오면 OSM 장벽은 새 값으로 바뀌어요. 관리자가 고친 내용은 사라지니, 틀린 곳은 OpenStreetMap 에서 고쳐요.
+- **출처 표시 의무(ODbL)**: 지도나 장벽 정보를 보여 주는 화면에 "© OpenStreetMap 기여자"를 표시해요.
 
 ### 키·설정 받는 곳 (`.env`)
 
@@ -124,6 +133,7 @@ IntelliJ에서는 이 폴더를 열고 `GilchinguApplication`을 실행해도 �
 | PATCH | `/api/admin/reports/{id}` | 처리 `{ status: CHECKING/APPLIED/REJECTED, memo, barrier, slopePercent }`. 반영하면 이동장벽 또는 확인된 경사로 등록 |
 | POST · PATCH · DELETE | `/api/admin/barriers`, `/api/admin/barriers/{id}` | 이동장벽 등록 · 고치기(이용 가능 여부 등) · 삭제 |
 | POST | `/api/admin/barriers/import?replace=` | 공공데이터 CSV 올리기 (form-data `file`) |
+| POST | `/api/admin/barriers/import-osm` | OpenStreetMap 에서 안양 범위의 계단·엘리베이터·턱 가져오기. 결과 `{ stairs, elevators, curbs, deletedBefore }`. 전에 가져온 OSM 장벽만 새로 바뀜. 공용 서버가 붐비면 502 `OSM_FETCH_FAILED` (잠시 뒤 다시) |
 | GET · POST · DELETE | `/api/admin/verified-slopes` | 현장에서 잰 경사 |
 
 공공데이터 CSV 첫 줄은 `type,place_name,latitude,longitude,detail,available` 이에요. 자세한 내용은 작업 기록 11장을 봐요.

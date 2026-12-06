@@ -1,7 +1,7 @@
 -- 길친구 DB 스키마 (MySQL 8)
 -- 데이터 명세서 v1.0.0(11/26) 기준 8개 테이블 + 확인된 경사(verified_slope).
 -- 바뀐 점은 README "바뀐 점 (명세서 대비)" 참고.
--- 이미 만든 DB는 db/migration/ 의 SQL 을 차례로 실행하면 된다 (v1 → V2, v2 → V3).
+-- 이미 만든 DB는 db/migration/ 의 SQL 을 차례로 실행하면 된다 (v1 → V2, v2 → V3, v3 → V4).
 
 CREATE DATABASE IF NOT EXISTS gilchingu DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 USE gilchingu;
@@ -79,9 +79,13 @@ CREATE TABLE IF NOT EXISTS barrier (
     place_name    VARCHAR(100)       NULL COMMENT '장소명',
     latitude      DECIMAL(10,7)  NOT NULL COMMENT '위도(WGS84)',
     longitude     DECIMAL(10,7)  NOT NULL COMMENT '경도(WGS84)',
-    detail        VARCHAR(500)       NULL COMMENT '상세내용',
+    detail         VARCHAR(500)      NULL COMMENT '상세내용',
+    from_latitude  DECIMAL(10,7)     NULL COMMENT '선으로 된 장벽(계단 등)의 시작 위도',
+    from_longitude DECIMAL(10,7)     NULL COMMENT '선으로 된 장벽의 시작 경도',
+    to_latitude    DECIMAL(10,7)     NULL COMMENT '선으로 된 장벽의 끝 위도',
+    to_longitude   DECIMAL(10,7)     NULL COMMENT '선으로 된 장벽의 끝 경도',
     available     BOOLEAN        NOT NULL DEFAULT TRUE COMMENT '이용가능여부',
-    source        VARCHAR(20)    NOT NULL COMMENT 'PUBLIC_DATA / REPORT',
+    source        VARCHAR(20)    NOT NULL COMMENT 'PUBLIC_DATA / REPORT / OSM',
     report_id     BIGINT             NULL COMMENT '제보번호',
     updated_at    DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '수정일시',
     PRIMARY KEY (barrier_id),

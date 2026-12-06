@@ -59,6 +59,15 @@ public class BarrierController {
         barrierService.delete(id);
     }
 
+    /**
+     * OpenStreetMap 에서 안양 범위의 계단·엘리베이터·턱 가져오기. 전에 가져온 OSM 장벽은 새 값으로 바뀐다.
+     * 공용 서버라 붐비면 502 OSM_FETCH_FAILED (잠시 뒤 다시).
+     */
+    @PostMapping("/api/admin/barriers/import-osm")
+    public BarrierService.OsmImportResult importOsm() {
+        return barrierService.saveOsm(barrierService.fetchOsm());
+    }
+
     /** 공공데이터 CSV 올리기 (form-data: file). replace=true 면 기존 공공데이터를 바꿔 넣는다. */
     @PostMapping(value = "/api/admin/barriers/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public BarrierService.ImportResult importCsv(@RequestParam("file") MultipartFile file,
