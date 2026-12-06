@@ -14,6 +14,7 @@ spring:
     # TiDB Cloud Starter 는 30분 넘은 연결과 340초 쉰 연결을 끊는다. 그 전에 연결을 새로 바꾼다. (로컬 MySQL 에도 문제없음)
     hikari:
       maximum-pool-size: 5       # 무료 플랜 동시 연결 400개 안에서 넉넉하게
+      minimum-idle: 1            # 한가할 때는 1개만 남긴다 (이 값이 있어야 idle-timeout 이 동작)
       max-lifetime: 300000       # 5분이 지난 연결은 새로 만든다
       idle-timeout: 240000       # 4분 쉰 연결은 닫는다
       keepalive-time: 120000     # 쉬는 연결은 2분마다 살아 있는지 확인한다
