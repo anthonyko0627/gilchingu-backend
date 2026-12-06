@@ -39,6 +39,7 @@ class OsmBarriersTest {
                 {"type":"node","id":2,"lat":37.4,"lon":126.9,"tags":{"highway":"elevator","wheelchair":"no"}},
                 {"type":"node","id":3,"lat":37.4,"lon":126.9,"tags":{"highway":"elevator","operational_status":"out_of_order"}}
                 """);
+        assertEquals("이름 없는 엘리베이터", items.get(0).placeName());
         assertTrue(items.get(0).available());
         assertFalse(items.get(1).available());
         assertFalse(items.get(2).available());

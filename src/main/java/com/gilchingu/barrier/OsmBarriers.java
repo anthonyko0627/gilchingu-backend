@@ -70,15 +70,16 @@ public final class OsmBarriers {
             }
             String osmId = e.path("type").asText() + "/" + e.path("id").asText();
             String highway = tags.path("highway").asText("");
+            // OSM 에는 이름 없는 계단·엘리베이터가 많다 → 화면에 "null" 이 나오지 않게 기본 이름을 붙인다
             String name = blankToNull(tags.path("name").asText(""));
 
             if ("steps".equals(highway)) {
-                items.add(new Item(osmId, BarrierType.STAIRS, name, lat, lng, stairsDetail(tags, osmId), true, line));
+                items.add(new Item(osmId, BarrierType.STAIRS, name == null ? "이름 없는 계단" : name, lat, lng, stairsDetail(tags, osmId), true, line));
             } else if ("elevator".equals(highway)) {
-                items.add(new Item(osmId, BarrierType.ELEVATOR, name, lat, lng, elevatorDetail(tags, osmId),
+                items.add(new Item(osmId, BarrierType.ELEVATOR, name == null ? "이름 없는 엘리베이터" : name, lat, lng, elevatorDetail(tags, osmId),
                         elevatorAvailable(tags)));
             } else if (isRaisedKerb(tags)) {
-                items.add(new Item(osmId, BarrierType.CURB, name, lat, lng,
+                items.add(new Item(osmId, BarrierType.CURB, name == null ? "이름 없는 턱" : name, lat, lng,
                         cut("턱 높이: " + tags.path("kerb").asText("있음") + height(tags) + " · OSM " + osmId), true));
             }
         }
