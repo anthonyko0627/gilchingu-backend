@@ -44,8 +44,10 @@ public class KakaoLocalClient {
                                 .queryParam("query", query)
                                 .queryParam("rect", rect)
                                 .queryParam("size", 15);
+                        // 위치는 거리(distanceM)를 받으려고만 보낸다. 정렬은 정확도순(기본):
+                        // 가까운 순이면 "평촌역"을 찾을 때 역보다 주변 가게("OO 평촌역점")가 먼저 나온다.
                         if (lat != null && lng != null) {
-                            uri.queryParam("x", lng).queryParam("y", lat).queryParam("sort", "distance");
+                            uri.queryParam("x", lng).queryParam("y", lat);
                         }
                         return uri.build();
                     })
