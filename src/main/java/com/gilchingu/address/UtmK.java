@@ -29,10 +29,20 @@ public final class UtmK {
         return new LatLng(out.y, out.x);
     }
 
-    /** 확인·테스트용 반대 방향 */
+    /** 위도·경도 → UTM-K {x, y} */
     public static double[] fromWgs84(LatLng p) {
-        ProjCoordinate out = new ProjCoordinate();
-        new BasicCoordinateTransform(WGS84, UTMK).transform(new ProjCoordinate(p.lng(), p.lat()), out);
-        return new double[] {out.x, out.y};
+        return fromWgs84(java.util.List.of(p)).get(0);
+    }
+
+    /** 여러 점을 한 번에 (변환기는 스레드 간 공유하지 않으므로 호출마다 만든다) */
+    public static java.util.List<double[]> fromWgs84(java.util.List<LatLng> points) {
+        BasicCoordinateTransform transform = new BasicCoordinateTransform(WGS84, UTMK);
+        java.util.List<double[]> result = new java.util.ArrayList<>(points.size());
+        for (LatLng p : points) {
+            ProjCoordinate out = new ProjCoordinate();
+            transform.transform(new ProjCoordinate(p.lng(), p.lat()), out);
+            result.add(new double[] {out.x, out.y});
+        }
+        return result;
     }
 }

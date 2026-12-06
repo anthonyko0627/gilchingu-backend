@@ -31,7 +31,8 @@ public record GilchinguProperties(
     public record Tmap(String appKey, int cacheMinutes) {
     }
 
-    public record Elevation(int sampleIntervalM) {
+    /** demDir: 공개DEM(.img) 폴더. 비어 있거나 없으면 Open-Meteo 만 쓴다 */
+    public record Elevation(int sampleIntervalM, String demDir) {
     }
 
     /**

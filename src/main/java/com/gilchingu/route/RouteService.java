@@ -17,7 +17,7 @@ import com.gilchingu.member.MemberService;
 import com.gilchingu.route.RouteBarrierAnalyzer.BarrierPoint;
 import com.gilchingu.route.RouteSearchResponse.Route;
 import com.gilchingu.route.SlopeAnalyzer.VerifiedPoint;
-import com.gilchingu.route.elevation.OpenMeteoElevationClient;
+import com.gilchingu.route.elevation.ElevationService;
 import com.gilchingu.route.tmap.TmapPedestrianClient;
 import com.gilchingu.route.tmap.TmapRoute;
 import com.gilchingu.slope.SlopeClassifier;
@@ -41,14 +41,14 @@ public class RouteService {
 
     private final GilchinguProperties properties;
     private final TmapPedestrianClient tmapClient;
-    private final OpenMeteoElevationClient elevationClient;
+    private final ElevationService elevationClient;
     private final SlopeClassifier slopeClassifier;
     private final BarrierService barrierService;
     private final VerifiedSlopeRepository verifiedSlopeRepository;
     private final MemberService memberService;
 
     public RouteService(GilchinguProperties properties, TmapPedestrianClient tmapClient,
-                        OpenMeteoElevationClient elevationClient, SlopeClassifier slopeClassifier,
+                        ElevationService elevationClient, SlopeClassifier slopeClassifier,
                         BarrierService barrierService, VerifiedSlopeRepository verifiedSlopeRepository,
                         MemberService memberService) {
         this.properties = properties;

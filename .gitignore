@@ -8,3 +8,6 @@ out/
 # 로컬 설정
 .claude/
 uploads/
+
+# 국토지리정보원 공개DEM 원본 (README 의 받는 법 참고, 재배포하지 않음)
+data/

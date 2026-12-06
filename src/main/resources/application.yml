@@ -51,6 +51,8 @@ gilchingu:
   elevation:
     # 경사를 계산할 때 경로 위 고도를 재는 간격(m)
     sample-interval-m: 25
+    # 국토지리정보원 공개DEM(.img) 을 둔 폴더. 이 안의 .img 를 모두 읽고, 범위 밖만 Open-Meteo 로 묻는다 (git 에 올리지 않음)
+    dem-dir: ${DEM_DIR:data/dem}
   auth:
     # 구글 클라우드 콘솔 > OAuth 클라이언트 ID (웹). 프론트엔드와 같은 값
     google-client-id: ${GOOGLE_CLIENT_ID:}
