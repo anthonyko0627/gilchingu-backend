@@ -19,6 +19,7 @@ import org.springframework.web.client.RestClientException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.gilchingu.common.ApiException;
 import com.gilchingu.config.GilchinguProperties;
+import com.gilchingu.route.GeoUtils;
 import com.gilchingu.route.LatLng;
 import com.gilchingu.route.RouteSearchResponse.Step;
 import com.github.benmanes.caffeine.cache.Cache;
@@ -38,11 +39,17 @@ public class TmapPedestrianClient {
     public static final String OPTION_SHORTEST = "10";
     public static final String OPTION_NO_STAIRS = "30";
 
-    /** T맵 facilityType: 12 육교, 14 지하보도, 17 계단 */
+    /** T맵 facilityType: 1 교량, 2 터널, 3 고가도로, 12 육교, 14 지하보도, 17 계단 */
+    public static final String FACILITY_BRIDGE = "1";
+    public static final String FACILITY_TUNNEL = "2";
+    public static final String FACILITY_ELEVATED = "3";
     public static final String FACILITY_OVERPASS = "12";
     public static final String FACILITY_UNDERPASS = "14";
     public static final String FACILITY_STAIRS = "17";
     private static final Set<String> TRACKED_FACILITIES = Set.of(FACILITY_OVERPASS, FACILITY_UNDERPASS, FACILITY_STAIRS);
+    /** 고도 데이터로 경사를 재면 안 되는 구간 */
+    private static final Set<String> STRUCTURES = Set.of(FACILITY_BRIDGE, FACILITY_TUNNEL, FACILITY_ELEVATED,
+            FACILITY_OVERPASS, FACILITY_UNDERPASS);
 
     private final RestClient restClient;
     private final GilchinguProperties properties;
@@ -107,6 +114,8 @@ public class TmapPedestrianClient {
         List<LatLng> path = new ArrayList<>();
         List<Step> steps = new ArrayList<>();
         List<TmapRoute.Facility> facilities = new ArrayList<>();
+        List<TmapRoute.Structure> structures = new ArrayList<>();
+        double along = 0; // path 를 따라 지나온 거리
         int totalDistance = 0;
         int totalTime = 0;
         int stairs = 0;
@@ -122,15 +131,22 @@ public class TmapPedestrianClient {
                     totalTime = props.path("totalTime").asInt();
                 }
             } else if ("LineString".equals(type)) {
+                double lineStart = along;
                 List<LatLng> line = new ArrayList<>();
                 for (JsonNode coord : geometry.path("coordinates")) {
                     LatLng p = new LatLng(coord.get(1).asDouble(), coord.get(0).asDouble());
                     line.add(p);
                     if (path.isEmpty() || !path.get(path.size() - 1).equals(p)) {
+                        if (!path.isEmpty()) {
+                            along += GeoUtils.distanceM(path.get(path.size() - 1), p);
+                        }
                         path.add(p);
                     }
                 }
                 String facility = props.path("facilityType").asText("");
+                if (STRUCTURES.contains(facility) && along > lineStart) {
+                    structures.add(new TmapRoute.Structure(facility, lineStart, along));
+                }
                 if (FACILITY_STAIRS.equals(facility)) {
                     stairs++;
                 }
@@ -140,7 +156,7 @@ public class TmapPedestrianClient {
                 steps.add(new Step(props.path("description").asText(""), props.path("distance").asInt(), facility));
             }
         }
-        return new TmapRoute(searchOption, path, totalDistance, totalTime, stairs, steps, facilities);
+        return new TmapRoute(searchOption, path, totalDistance, totalTime, stairs, steps, facilities, structures);
     }
 
     private static String encode(String value) {

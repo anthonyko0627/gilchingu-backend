@@ -72,6 +72,15 @@ public final class GeoUtils {
      * 경로 선 위에 intervalM 간격으로 점을 다시 찍는다. 처음과 끝 점은 항상 들어간다.
      * 고도를 일정한 간격으로 재야 구간별 경사를 비교할 수 있다.
      */
+    /** 선을 따라 잰 전체 길이(m) */
+    public static double length(List<LatLng> path) {
+        double total = 0;
+        for (int i = 1; i < path.size(); i++) {
+            total += distanceM(path.get(i - 1), path.get(i));
+        }
+        return total;
+    }
+
     public static List<LatLng> resample(List<LatLng> path, double intervalM) {
         List<LatLng> result = new ArrayList<>();
         if (path.isEmpty()) {

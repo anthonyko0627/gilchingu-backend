@@ -126,8 +126,11 @@ public class RouteService {
     private Route toRoute(String id, TmapRoute r, Classifier classifier, RouteRequest.Condition c,
                           List<BarrierPoint> barriers, List<VerifiedPoint> verified) {
         GilchinguProperties.Barrier barrierConfig = properties.barrier();
-        List<LatLng> samples = GeoUtils.resample(r.path(), properties.elevation().sampleIntervalM());
-        List<Double> elevations = elevationClient.elevations(samples);
+        int interval = properties.elevation().sampleIntervalM();
+        List<LatLng> samples = GeoUtils.resample(r.path(), interval);
+        // 다리·지하보도 위에서는 땅 높이 대신 앞뒤를 곧게 잇는다
+        List<Double> elevations = StructureLeveler.level(elevationClient.elevations(samples), interval,
+                GeoUtils.length(r.path()), r.structures());
         SlopeAnalyzer.Result slope = SlopeAnalyzer.analyze(samples, elevations, classifier, verified,
                 barrierConfig.nearRouteM());
         RouteBarrierAnalyzer.Result found = RouteBarrierAnalyzer.analyze(r, barriers,
