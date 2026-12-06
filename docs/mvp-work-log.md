@@ -388,3 +388,44 @@ STAIRS,"안양시청 후문 계단",37.3949,126.9575,계단 14칸,true
 ### 확인한 것
 - 테스트 31개 통과 (탈퇴 흐름 2개 추가: 데이터·사진 지움, 반영된 제보만 이름 없이 남음, 남은 토큰 401, 처리한 관리자 탈퇴)
 - 실제 TiDB에서 개발용 로그인 → 장소·조건·제보 저장 → 탈퇴 → 남은 토큰 401, 모든 테이블이 비워진 것 확인
+
+## 13. 4단계 작업 (2026-12-06 ~ 12-07) — 실제 데이터·운영 정책·배포
+
+### 경사·이동장벽 데이터
+- 고도를 국토지리정보원 공개DEM(서버의 `.img` 파일)으로 계산. 교량·터널·고가·육교·지하보도 구간은 땅 높이 대신 앞뒤를 곧게 이어 계산 (자세한 내용: [`elevation-precision-plan.md`](elevation-precision-plan.md))
+- OpenStreetMap 계단·엘리베이터·턱 가져오기 (`POST /api/admin/barriers/import-osm`, 관리자 화면 버튼). 계단은 선으로 저장해 경로와 나란할 때만 "경로 위"로 판단
+- Overpass 서버가 붐비면(502) 다음 서버로: overpass-api.de → maps.mail.ru → overpass.private.coffee (`gilchingu.osm.overpass-urls`)
+- 이름 없는 장벽은 "이름 없는 계단/엘리베이터/턱". 다시 가져온 결과: 계단 123개, 엘리베이터 17개
+
+### 지원 지역
+- 사각형 대신 OSM 안양시 행정 경계(relation 2409161, `resources/geo/anyang-boundary.geojson`, ODbL) 안에 있는지로 판단. 경계에서 50m 여유
+- 군포는 빠지고 석수동은 들어가는 것 확인. 경계 파일이 없으면 예전 사각형으로
+
+### 운영 정책 맞추기
+- **카카오 검색 결과는 DB에 저장하지 않음** (카카오 운영정책: 장소 ID·URL만). 저장 장소·저장 경로·최근 경로는 행안부 도로명주소·건물명(`bdNm`)·출입구 좌표로 바꿔 저장, 행안부에서 못 찾으면 좌표만
+- 장소 검색은 정확도순 (위치는 거리 표시용). 결과는 안양시 경계 안만
+- **Open-Meteo 끔** (무료는 비상업용만, `OPEN_METEO_FALLBACK=false`). 공개DEM 밖이면 `503 ELEVATION_UNAVAILABLE`
+- 출처 표시: 화면 아래·지도 위에 TMAP·카카오·행정안전부·국토지리정보원·© OpenStreetMap 기여자
+
+### 배포 (2026-12-07)
+| 구분 | 내용 |
+|---|---|
+| 화면 | Vercel `https://gilchingu.vercel.app` |
+| 백엔드 | Oracle Cloud Always Free, 도쿄, `VM.Standard.E2.1.Micro`(1GB, A1 은 자리 없음), Ubuntu 22.04 |
+| HTTPS | Caddy 가 Let's Encrypt 인증서 자동 발급·갱신, `https://gilchingu.duckdns.org` → `127.0.0.1:8080` |
+| 실행 | systemd `gilchingu` (재부팅해도 켜짐), 자바 최대 메모리 478MB + 스왑 2GB, 켜지는 데 약 50초 |
+| 설정 | `/etc/gilchingu/env` (권한 640, git 에 없음), 공개DEM `/opt/gilchingu/data/dem` |
+| 배포 | 내 PC 에서 `bash deploy/deploy.sh ubuntu@161.33.167.77 <키>` |
+
+### 확인한 것
+- 테스트 58개 통과
+- 운영 서버: TiDB 연결, 공개DEM 읽기, `https://gilchingu.duckdns.org/api/slope-levels` 200, `gilchingu.vercel.app` 에서 부르는 CORS 허용
+- 운영 사이트에서 장소 검색("안양시청"), 경로 API(평촌역 → 안양시청, 경로 4개)
+- Google 동의 화면 프로덕션 게시, 서버·프론트·Vercel 배포본의 Google 클라이언트 ID 일치
+
+### 알게 된 것
+- 출발지와 도착지가 거의 같으면 T맵이 거절해 `502 ROUTE_SEARCH_FAILED` ("경로를 찾지 못했어요"). 위치 권한이 없으면 현재 위치가 안양시청 좌표라, 도착지를 안양시청으로 고르면 생김
+- Google OAuth 승인된 원본에 로컬이 `https://localhost:3000` 으로 들어가 있음 → `http://localhost:3000` 으로 고쳐야 로컬 로그인 가능
+
+### 남은 일
+README 의 [진행 상황](../README.md#진행-상황-2026-12-07) 참고.
