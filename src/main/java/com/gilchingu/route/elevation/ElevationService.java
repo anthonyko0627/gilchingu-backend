@@ -10,9 +10,11 @@ import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 import com.gilchingu.address.UtmK;
+import com.gilchingu.common.ApiException;
 import com.gilchingu.config.GilchinguProperties;
 import com.gilchingu.route.LatLng;
 
@@ -31,16 +33,27 @@ public class ElevationService {
 
     private final List<DemGrid> grids;
     private final OpenMeteoElevationClient openMeteo;
+    private final boolean openMeteoFallback;
 
     @Autowired
     public ElevationService(GilchinguProperties properties, OpenMeteoElevationClient openMeteo) {
         this.openMeteo = openMeteo;
         this.grids = load(properties.elevation() == null ? null : properties.elevation().demDir());
+        this.openMeteoFallback = properties.elevation() != null && properties.elevation().openMeteoFallback();
+        if (grids.isEmpty() && !openMeteoFallback) {
+            log.error("공개DEM 이 없고 Open-Meteo 대체도 꺼져 있어서 경사를 계산할 수 없어요. "
+                    + "DEM_DIR 에 공개DEM(.img)을 넣거나, 개발 중이면 OPEN_METEO_FALLBACK=true 로 켜 주세요.");
+        }
     }
 
     ElevationService(List<DemGrid> grids, OpenMeteoElevationClient openMeteo) {
+        this(grids, openMeteo, true);
+    }
+
+    ElevationService(List<DemGrid> grids, OpenMeteoElevationClient openMeteo, boolean openMeteoFallback) {
         this.grids = List.copyOf(grids);
         this.openMeteo = openMeteo;
+        this.openMeteoFallback = openMeteoFallback;
     }
 
     public List<Double> elevations(List<LatLng> points) {
@@ -52,6 +65,10 @@ public class ElevationService {
             if (result[i] == null) {
                 missing.add(i);
             }
+        }
+        if (!missing.isEmpty() && !openMeteoFallback) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "ELEVATION_UNAVAILABLE",
+                    "이 길의 경사 정보를 계산할 수 없어요. 잠시 후 다시 시도해 주세요.");
         }
         if (!missing.isEmpty()) {
             List<Double> fetched = openMeteo.elevations(missing.stream().map(points::get).toList());
@@ -79,12 +96,12 @@ public class ElevationService {
 
     private static List<DemGrid> load(String dir) {
         if (dir == null || dir.isBlank()) {
-            log.info("공개DEM 폴더가 설정되지 않아 고도는 Open-Meteo 만 써요.");
+            log.info("공개DEM 폴더가 설정되지 않았어요.");
             return List.of();
         }
         Path folder = Path.of(dir);
         if (!Files.isDirectory(folder)) {
-            log.warn("공개DEM 폴더 {} 가 없어서 고도는 Open-Meteo 만 써요. (README 의 '고도 데이터' 참고)",
+            log.warn("공개DEM 폴더 {} 가 없어요. (README 의 '고도 데이터' 참고)",
                     folder.toAbsolutePath());
             return List.of();
         }

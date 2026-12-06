@@ -48,7 +48,7 @@ public class JusoClient {
         }
         return Optional.of(new JusoAddress(first.path("roadAddr").asText(), first.path("admCd").asText(),
                 first.path("rnMgtSn").asText(), first.path("udrtYn").asText(), first.path("buldMnnm").asText(),
-                first.path("buldSlno").asText()));
+                first.path("buldSlno").asText(), first.path("bdNm").asText("")));
     }
 
     /** 건물 출입구 좌표를 WGS84 로 바꿔서 준다. */
@@ -91,8 +91,8 @@ public class JusoClient {
         return json;
     }
 
-    /** 검색 결과 한 건: 도로명주소와 좌표제공 API에 넘길 건물 식별값 */
+    /** 검색 결과 한 건: 도로명주소, 좌표제공 API에 넘길 건물 식별값, 건물명(bdNm, 없으면 빈 값) */
     public record JusoAddress(String roadAddress, String admCd, String rnMgtSn, String udrtYn, String buldMnnm,
-                              String buldSlno) {
+                              String buldSlno, String buildingName) {
     }
 }

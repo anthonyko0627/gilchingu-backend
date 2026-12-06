@@ -2,6 +2,7 @@ package com.gilchingu.route.elevation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 import com.gilchingu.address.UtmK;
+import com.gilchingu.common.ApiException;
 import com.gilchingu.route.LatLng;
 
 class ElevationServiceTest {
@@ -85,6 +87,15 @@ class ElevationServiceTest {
         OpenMeteoElevationClient openMeteo = mock(OpenMeteoElevationClient.class);
         ElevationService service = new ElevationService(List.of(grid(1, 1, 1, 1, 1, 1, 1, 1, 1)), openMeteo);
         service.elevations(List.of(new LatLng(ORIGIN.lat() - 0.0003, ORIGIN.lng() + 0.0003)));
+        verify(openMeteo, never()).elevations(any());
+    }
+
+    @Test
+    void Open_Meteo_대체가_꺼져_있으면_부르지_않고_알린다() {
+        OpenMeteoElevationClient openMeteo = mock(OpenMeteoElevationClient.class);
+        ElevationService service = new ElevationService(List.of(), openMeteo, false);
+        ApiException e = assertThrows(ApiException.class, () -> service.elevations(List.of(ORIGIN)));
+        assertEquals("ELEVATION_UNAVAILABLE", e.getCode());
         verify(openMeteo, never()).elevations(any());
     }
 

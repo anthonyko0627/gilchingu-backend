@@ -41,7 +41,7 @@ public class Endpoint {
 
     /** 같은 곳인지: 주소가 같거나, 좌표가 약 10m 안 */
     public boolean samePlace(Endpoint other) {
-        if (address.equals(other.address)) {
+        if (!NO_NAME.equals(address) && address.equals(other.address)) {
             return true;
         }
         return Math.abs(lat.doubleValue() - other.lat.doubleValue()) < 0.0001

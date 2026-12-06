@@ -34,7 +34,8 @@ public record GilchinguProperties(
     }
 
     /** demDir: 공개DEM(.img) 폴더. 비어 있거나 없으면 Open-Meteo 만 쓴다 */
-    public record Elevation(int sampleIntervalM, String demDir) {
+    /** openMeteoFallback: 공개DEM 밖·DEM 없음일 때 Open-Meteo(무료는 비상업용만)로 채울지. 운영은 false. */
+    public record Elevation(int sampleIntervalM, String demDir, boolean openMeteoFallback) {
     }
 
     /**

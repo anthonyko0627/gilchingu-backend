@@ -11,6 +11,7 @@ import com.gilchingu.address.NormalizedAddress;
 import com.gilchingu.common.ApiException;
 import com.gilchingu.member.MemberService;
 import com.gilchingu.saved.SavedDtos.AddRecentRequest;
+import com.gilchingu.saved.SavedDtos.EndpointDto;
 import com.gilchingu.saved.SavedDtos.PlaceResponse;
 import com.gilchingu.saved.SavedDtos.RecentResponse;
 import com.gilchingu.saved.SavedDtos.RouteResponse;
@@ -56,10 +57,18 @@ public class SavedService {
         if (placeRepository.existsByMemberIdAndRoadAddress(memberId, roadAddress)) {
             throw new ApiException(HttpStatus.CONFLICT, "DUPLICATE_PLACE", "이미 저장한 장소예요.");
         }
-        String alias = cut(firstNonBlank(req.alias(), req.name(), roadAddress), 30);
-        SavedPlace saved = placeRepository.save(SavedPlace.of(memberId, alias, cut(req.name(), 100), roadAddress,
-                addr.lat(), addr.lng()));
+        SavedPlace saved = placeRepository.save(toPlace(memberId, req, addr));
         return PlaceResponse.from(saved);
+    }
+
+    /**
+     * 행안부 값이면 장소명은 행안부 건물명만 남긴다 (카카오 장소명은 저장 불가). 별칭은 사용자가 정한 값.
+     */
+    static SavedPlace toPlace(Long memberId, SavePlaceRequest req, NormalizedAddress addr) {
+        String roadAddress = cut(addr.roadAddress(), 200);
+        String placeName = addr.fromJuso() ? addr.buildingName() : req.name();
+        String alias = cut(firstNonBlank(req.alias(), placeName, roadAddress), 30);
+        return SavedPlace.of(memberId, alias, cut(placeName, 100), roadAddress, addr.lat(), addr.lng());
     }
 
     @Transactional
@@ -83,8 +92,8 @@ public class SavedService {
     @Transactional
     public RouteResponse saveRoute(Long memberId, SaveRouteRequest req) {
         memberService.requireMember(memberId);
-        Endpoint origin = req.origin().toEntity();
-        Endpoint destination = req.destination().toEntity();
+        Endpoint origin = endpoint(req.origin());
+        Endpoint destination = endpoint(req.destination());
         String name = cut(firstNonBlank(req.name(), label(origin) + " → " + label(destination)), 30);
         SavedRoute saved = routeRepository.save(SavedRoute.of(memberId, name, origin, destination,
                 req.maxSlopeLevel(), req.distanceM(), req.durationMin()));
@@ -114,8 +123,8 @@ public class SavedService {
     @Transactional
     public RecentResponse addRecent(Long memberId, AddRecentRequest req) {
         memberService.requireMember(memberId);
-        Endpoint origin = req.origin().toEntity();
-        Endpoint destination = req.destination().toEntity();
+        Endpoint origin = endpoint(req.origin());
+        Endpoint destination = endpoint(req.destination());
         List<RecentRoute> existing = recentRepository.findByMemberIdOrderBySearchedAtDescIdDesc(memberId);
         RecentRoute same = existing.stream().filter(r -> r.sameAs(origin, destination)).findFirst().orElse(null);
         RecentRoute result;
@@ -143,6 +152,20 @@ public class SavedService {
     }
 
     // ---------- 도우미 ----------
+
+    /**
+     * 출발지·도착지를 행안부 도로명주소·출입구 좌표·건물명으로 바꾼다 (카카오 검색 결과는 저장 불가).
+     * 주소가 없는 곳(현재 위치 등 기기·사용자 값)은 그대로, 행안부에서 못 찾으면 좌표만 남긴다.
+     * 행안부 키가 없으면(개발 중) 받은 값을 그대로 쓴다.
+     */
+    Endpoint endpoint(EndpointDto d) {
+        if (!addressService.configured() || d.roadAddress() == null || d.roadAddress().isBlank()) {
+            return d.toEntity();
+        }
+        return addressService.lookupEndpoint(d.roadAddress())
+                .map(n -> new Endpoint(cut(n.buildingName(), 100), cut(n.roadAddress(), 200), n.lat(), n.lng()))
+                .orElseGet(() -> new Endpoint(null, null, d.lat(), d.lng()));
+    }
 
     private static String label(Endpoint e) {
         return e.getName() == null || e.getName().isBlank() ? e.getAddress() : e.getName();

@@ -30,3 +30,4 @@ gilchingu:
     dir: build/test-uploads
   elevation:
     dem-dir: ""   # 테스트는 공개DEM 없이 가짜 고도만 쓴다
+    open-meteo-fallback: true

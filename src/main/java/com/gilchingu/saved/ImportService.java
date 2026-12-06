@@ -78,8 +78,7 @@ public class ImportService {
                 placesSkipped++;
                 continue;
             }
-            String alias = cut(SavedService.firstNonBlank(p.alias(), p.name(), road), 30);
-            placeRepository.save(SavedPlace.of(memberId, alias, cut(p.name(), 100), road, addr.lat(), addr.lng()));
+            placeRepository.save(SavedService.toPlace(memberId, p, addr));
             placesAdded++;
         }
 
