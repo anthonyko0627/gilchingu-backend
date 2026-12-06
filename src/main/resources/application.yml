@@ -8,9 +8,15 @@ spring:
     # backend/.env 파일이 있으면 키 값을 읽어온다 (.env.example 참고)
     import: optional:file:.env[.properties]
   datasource:
-    url: jdbc:mysql://localhost:3306/gilchingu?serverTimezone=Asia/Seoul&characterEncoding=UTF-8
+    url: ${DB_URL:jdbc:mysql://localhost:3306/gilchingu?serverTimezone=Asia/Seoul&characterEncoding=UTF-8}
     username: ${DB_USERNAME:root}
     password: ${DB_PASSWORD:}
+    # TiDB Cloud Starter 는 30분 넘은 연결과 340초 쉰 연결을 끊는다. 그 전에 연결을 새로 바꾼다. (로컬 MySQL 에도 문제없음)
+    hikari:
+      maximum-pool-size: 5       # 무료 플랜 동시 연결 400개 안에서 넉넉하게
+      max-lifetime: 300000       # 5분이 지난 연결은 새로 만든다
+      idle-timeout: 240000       # 4분 쉰 연결은 닫는다
+      keepalive-time: 120000     # 쉬는 연결은 2분마다 살아 있는지 확인한다
   jpa:
     hibernate:
       ddl-auto: none        # 테이블은 db/schema.sql 로 만든다
@@ -18,9 +24,16 @@ spring:
     properties:
       hibernate:
         format_sql: true
+        jdbc:
+          time_zone: Asia/Seoul
+  servlet:
+    multipart:
+      # 제보 사진 크기 제한
+      max-file-size: 10MB
+      max-request-size: 11MB
 
 gilchingu:
-  # 프론트엔드 주소 (CORS 허용)
+  # 프론트엔드 주소 (CORS 허용). 여러 개면 쉼표로 구분
   frontend-origin: ${FRONTEND_ORIGIN:http://localhost:3000}
   # 지원 지역: 안양시 대략 범위 (위도·경도)
   service-area:
@@ -32,6 +45,29 @@ gilchingu:
     rest-api-key: ${KAKAO_REST_API_KEY:}
   tmap:
     app-key: ${TMAP_APP_KEY:}
+    # 같은 출발·도착·옵션 경로는 이 시간(분) 동안 다시 묻지 않는다 (무료 사용량 아끼기)
+    cache-minutes: 30
   elevation:
     # 경사를 계산할 때 경로 위 고도를 재는 간격(m)
     sample-interval-m: 25
+  auth:
+    # 구글 클라우드 콘솔 > OAuth 클라이언트 ID (웹). 프론트엔드와 같은 값
+    google-client-id: ${GOOGLE_CLIENT_ID:}
+    # 우리 서버 토큰 서명 키 (32자 이상 아무 문자열)
+    jwt-secret: ${JWT_SECRET:}
+    token-valid-days: 14
+    # 관리자 이메일 (쉼표로 구분)
+    admin-emails: ${ADMIN_EMAILS:}
+    # 개발용 로그인 (구글 없이). 운영에서는 false
+    dev-login: ${DEV_LOGIN:false}
+  juso:
+    # 행정안전부 도로명주소 > 검색 API 승인키, 좌표제공 API 승인키
+    search-key: ${JUSO_SEARCH_KEY:}
+    coord-key: ${JUSO_COORD_KEY:}
+  upload:
+    dir: ${UPLOAD_DIR:./uploads}
+  barrier:
+    # 경로 선에서 이 거리(m) 안의 장벽을 경로 위 장벽으로 본다
+    near-route-m: 15
+    # 육교·지하보도에서 이 거리(m) 안의 엘리베이터를 찾는다
+    elevator-search-m: 40

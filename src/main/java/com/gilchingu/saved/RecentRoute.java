@@ -1,9 +1,11 @@
 package com.gilchingu.saved;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
+import jakarta.persistence.AttributeOverride;
+import jakarta.persistence.AttributeOverrides;
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -20,31 +22,52 @@ public class RecentRoute {
     @Column(name = "recent_id")
     private Long id;
 
-    @Column(name = "member_id")
+    @Column(name = "member_id", nullable = false)
     private Long memberId;
 
-    @Column(name = "origin_address")
-    private String originAddress;
+    @Embedded
+    @AttributeOverrides({
+            @AttributeOverride(name = "name", column = @Column(name = "origin_name", length = 100)),
+            @AttributeOverride(name = "address", column = @Column(name = "origin_address", nullable = false, length = 200)),
+            @AttributeOverride(name = "lat", column = @Column(name = "origin_lat", nullable = false, precision = 10, scale = 7)),
+            @AttributeOverride(name = "lng", column = @Column(name = "origin_lng", nullable = false, precision = 10, scale = 7))
+    })
+    private Endpoint origin;
 
-    @Column(name = "origin_lat")
-    private BigDecimal originLat;
+    @Embedded
+    @AttributeOverrides({
+            @AttributeOverride(name = "name", column = @Column(name = "destination_name", length = 100)),
+            @AttributeOverride(name = "address", column = @Column(name = "destination_address", nullable = false, length = 200)),
+            @AttributeOverride(name = "lat", column = @Column(name = "destination_lat", nullable = false, precision = 10, scale = 7)),
+            @AttributeOverride(name = "lng", column = @Column(name = "destination_lng", nullable = false, precision = 10, scale = 7))
+    })
+    private Endpoint destination;
 
-    @Column(name = "origin_lng")
-    private BigDecimal originLng;
-
-    @Column(name = "destination_address")
-    private String destinationAddress;
-
-    @Column(name = "destination_lat")
-    private BigDecimal destinationLat;
-
-    @Column(name = "destination_lng")
-    private BigDecimal destinationLng;
-
-    @Column(name = "searched_at", insertable = false, updatable = false)
+    /** 같은 경로를 다시 찾으면 새 줄을 만드는 대신 이 시각만 바꾼다. */
+    @Column(name = "searched_at", nullable = false)
     private LocalDateTime searchedAt;
 
     protected RecentRoute() {
+    }
+
+    public static RecentRoute of(Long memberId, Endpoint origin, Endpoint destination) {
+        RecentRoute r = new RecentRoute();
+        r.memberId = memberId;
+        r.origin = origin;
+        r.destination = destination;
+        r.searchedAt = LocalDateTime.now();
+        return r;
+    }
+
+    public boolean sameAs(Endpoint origin, Endpoint destination) {
+        return this.origin.samePlace(origin) && this.destination.samePlace(destination);
+    }
+
+    /** 다시 찾았을 때: 이름·좌표를 새 값으로 바꾸고 맨 위로 올린다. */
+    public void searchedAgain(Endpoint origin, Endpoint destination) {
+        this.origin = origin;
+        this.destination = destination;
+        this.searchedAt = LocalDateTime.now();
     }
 
     public Long getId() {
@@ -55,28 +78,12 @@ public class RecentRoute {
         return memberId;
     }
 
-    public String getOriginAddress() {
-        return originAddress;
+    public Endpoint getOrigin() {
+        return origin;
     }
 
-    public BigDecimal getOriginLat() {
-        return originLat;
-    }
-
-    public BigDecimal getOriginLng() {
-        return originLng;
-    }
-
-    public String getDestinationAddress() {
-        return destinationAddress;
-    }
-
-    public BigDecimal getDestinationLat() {
-        return destinationLat;
-    }
-
-    public BigDecimal getDestinationLng() {
-        return destinationLng;
+    public Endpoint getDestination() {
+        return destination;
     }
 
     public LocalDateTime getSearchedAt() {

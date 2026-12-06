@@ -5,7 +5,7 @@ plugins {
 }
 
 group = 'com.gilchingu'
-version = '0.1.0'
+version = '0.2.0'
 
 java {
     toolchain {
@@ -21,8 +21,17 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-web'
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
     implementation 'org.springframework.boot:spring-boot-starter-validation'
+    // 로그인: 구글 ID 토큰 확인 + 우리 서버 토큰(JWT) 발급·확인
+    implementation 'org.springframework.boot:spring-boot-starter-security'
+    implementation 'org.springframework.boot:spring-boot-starter-oauth2-resource-server'
+    // 외부 API 응답 캐시 (T맵 경로, 고도)
+    implementation 'com.github.ben-manes.caffeine:caffeine'
+    // 행안부 좌표(UTM-K) → 위도·경도(WGS84) 변환
+    implementation 'org.locationtech.proj4j:proj4j:1.3.0'
     runtimeOnly 'com.mysql:mysql-connector-j'
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.springframework.security:spring-security-test'
+    testRuntimeOnly 'com.h2database:h2'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 

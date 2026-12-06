@@ -34,6 +34,14 @@ public record RouteRequest(
         public boolean avoidStairsOrDefault() {
             return avoidStairs == null || avoidStairs;
         }
+
+        public boolean avoidCurbOrDefault() {
+            return avoidCurb == null || avoidCurb;
+        }
+
+        public boolean preferElevatorOrDefault() {
+            return preferElevator == null || preferElevator;
+        }
     }
 
     public Condition conditionOrDefault() {

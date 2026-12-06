@@ -1,6 +1,7 @@
 -- 길친구 DB 스키마 (MySQL 8)
--- 데이터 명세서 v1.0.0(11/26) 기준 8개 테이블.
--- 바뀐 점: Google 로그인으로 정해서 member 테이블의 아이디·비밀번호 대신 google_sub(구글 계정 고유 번호)를 넣었다.
+-- 데이터 명세서 v1.0.0(11/26) 기준 8개 테이블 + 확인된 경사(verified_slope).
+-- 바뀐 점은 README "바뀐 점 (명세서 대비)" 참고.
+-- 이미 v1 스키마로 만든 DB는 db/migration/V2__login_saved_report.sql 을 실행하면 된다.
 
 CREATE DATABASE IF NOT EXISTS gilchingu DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 USE gilchingu;
@@ -19,14 +20,16 @@ CREATE TABLE IF NOT EXISTS slope_level (
 
 -- ① 회원
 CREATE TABLE IF NOT EXISTS member (
-    member_id     BIGINT        NOT NULL AUTO_INCREMENT COMMENT '회원번호',
-    google_sub    VARCHAR(64)   NOT NULL COMMENT '구글 계정 고유 번호(sub)',
-    name          VARCHAR(50)   NOT NULL COMMENT '이름',
-    email         VARCHAR(100)  NOT NULL COMMENT '이메일',
-    role          VARCHAR(10)   NOT NULL DEFAULT 'MEMBER' COMMENT 'MEMBER / ADMIN',
-    notify        BOOLEAN       NOT NULL DEFAULT TRUE COMMENT '알림수신여부',
-    font_size     VARCHAR(10)   NOT NULL DEFAULT 'NORMAL' COMMENT 'SMALL / NORMAL / LARGE',
-    created_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '가입일시',
+    member_id       BIGINT        NOT NULL AUTO_INCREMENT COMMENT '회원번호',
+    google_sub      VARCHAR(64)   NOT NULL COMMENT '구글 계정 고유 번호(sub)',
+    name            VARCHAR(50)   NOT NULL COMMENT '이름',
+    email           VARCHAR(100)  NOT NULL COMMENT '이메일',
+    role            VARCHAR(10)   NOT NULL DEFAULT 'MEMBER' COMMENT 'MEMBER / ADMIN',
+    mobility        VARCHAR(20)       NULL COMMENT '이동 방식 WHEELCHAIR / STROLLER / SENIOR / ETC',
+    notify          BOOLEAN       NOT NULL DEFAULT TRUE COMMENT '알림수신여부',
+    font_size       VARCHAR(10)   NOT NULL DEFAULT 'NORMAL' COMMENT 'NORMAL / LARGE / XLARGE',
+    terms_agreed_at DATETIME      NOT NULL COMMENT '약관동의일시',
+    created_at      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '가입일시',
     PRIMARY KEY (member_id),
     UNIQUE KEY uk_member_google_sub (google_sub),
     UNIQUE KEY uk_member_email (email)
@@ -52,16 +55,19 @@ CREATE TABLE IF NOT EXISTS report (
     report_id     BIGINT         NOT NULL AUTO_INCREMENT COMMENT '제보번호',
     member_id     BIGINT         NOT NULL COMMENT '회원번호',
     type          VARCHAR(20)    NOT NULL COMMENT 'STAIRS / CURB / STEEP / ELEVATOR_BROKEN / CONSTRUCTION / ETC',
+    place_name    VARCHAR(100)       NULL COMMENT '장소명',
     latitude      DECIMAL(10,7)  NOT NULL COMMENT '위도(WGS84)',
     longitude     DECIMAL(10,7)  NOT NULL COMMENT '경도(WGS84)',
     content       VARCHAR(500)   NOT NULL COMMENT '제보내용',
     photo_path    VARCHAR(255)       NULL COMMENT '사진 파일 경로',
     status        VARCHAR(10)    NOT NULL DEFAULT 'RECEIVED' COMMENT 'RECEIVED / CHECKING / APPLIED / REJECTED',
+    admin_memo    VARCHAR(500)       NULL COMMENT '처리 메모 (반영 안 된 이유 등, 제보자에게 보임)',
     created_at    DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '제보일시',
     handled_at    DATETIME           NULL COMMENT '처리일시',
     handler_id    BIGINT             NULL COMMENT '처리자번호(관리자)',
     PRIMARY KEY (report_id),
     KEY idx_report_status (status),
+    KEY idx_report_member (member_id, created_at),
     CONSTRAINT fk_report_member  FOREIGN KEY (member_id)  REFERENCES member (member_id),
     CONSTRAINT fk_report_handler FOREIGN KEY (handler_id) REFERENCES member (member_id)
 ) COMMENT '제보';
@@ -84,11 +90,28 @@ CREATE TABLE IF NOT EXISTS barrier (
     CONSTRAINT fk_barrier_report FOREIGN KEY (report_id) REFERENCES report (report_id)
 ) COMMENT '이동장벽';
 
+-- 확인된 경사: 실측하거나 제보로 확인한 지점의 경사도. 경로 구간의 estimated=false 근거.
+CREATE TABLE IF NOT EXISTS verified_slope (
+    verified_id    BIGINT         NOT NULL AUTO_INCREMENT COMMENT '확인경사번호',
+    place_name     VARCHAR(100)       NULL COMMENT '장소명',
+    latitude       DECIMAL(10,7)  NOT NULL COMMENT '위도(WGS84)',
+    longitude      DECIMAL(10,7)  NOT NULL COMMENT '경도(WGS84)',
+    slope_percent  DECIMAL(5,2)   NOT NULL COMMENT '경사도(%)',
+    source         VARCHAR(20)    NOT NULL COMMENT 'MEASURED / REPORT',
+    report_id      BIGINT             NULL COMMENT '제보번호',
+    updated_at     DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '수정일시',
+    PRIMARY KEY (verified_id),
+    KEY idx_verified_slope_location (latitude, longitude),
+    UNIQUE KEY uk_verified_slope_report (report_id),
+    CONSTRAINT fk_verified_slope_report FOREIGN KEY (report_id) REFERENCES report (report_id)
+) COMMENT '확인된 경사';
+
 -- ⑤ 저장장소 (주소·좌표는 행안부 API 값만 저장)
 CREATE TABLE IF NOT EXISTS saved_place (
     place_id      BIGINT         NOT NULL AUTO_INCREMENT COMMENT '저장장소번호',
     member_id     BIGINT         NOT NULL COMMENT '회원번호',
     alias         VARCHAR(30)    NOT NULL COMMENT '별칭',
+    place_name    VARCHAR(100)       NULL COMMENT '장소명 (검색 결과 이름)',
     road_address  VARCHAR(200)   NOT NULL COMMENT '도로명주소',
     latitude      DECIMAL(10,7)  NOT NULL COMMENT '위도(WGS84)',
     longitude     DECIMAL(10,7)  NOT NULL COMMENT '경도(WGS84)',
@@ -100,15 +123,17 @@ CREATE TABLE IF NOT EXISTS saved_place (
 
 -- ⑥ 최근경로 (회원별 최근 20개만 유지: 애플리케이션에서 처리)
 CREATE TABLE IF NOT EXISTS recent_route (
-    recent_id          BIGINT         NOT NULL AUTO_INCREMENT COMMENT '최근경로번호',
-    member_id          BIGINT         NOT NULL COMMENT '회원번호',
-    origin_address     VARCHAR(200)   NOT NULL COMMENT '출발지주소',
-    origin_lat         DECIMAL(10,7)  NOT NULL,
-    origin_lng         DECIMAL(10,7)  NOT NULL,
-    destination_address VARCHAR(200)  NOT NULL COMMENT '도착지주소',
-    destination_lat    DECIMAL(10,7)  NOT NULL,
-    destination_lng    DECIMAL(10,7)  NOT NULL,
-    searched_at        DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '검색일시',
+    recent_id           BIGINT         NOT NULL AUTO_INCREMENT COMMENT '최근경로번호',
+    member_id           BIGINT         NOT NULL COMMENT '회원번호',
+    origin_name         VARCHAR(100)       NULL COMMENT '출발지 이름',
+    origin_address      VARCHAR(200)   NOT NULL COMMENT '출발지주소',
+    origin_lat          DECIMAL(10,7)  NOT NULL,
+    origin_lng          DECIMAL(10,7)  NOT NULL,
+    destination_name    VARCHAR(100)       NULL COMMENT '도착지 이름',
+    destination_address VARCHAR(200)   NOT NULL COMMENT '도착지주소',
+    destination_lat     DECIMAL(10,7)  NOT NULL,
+    destination_lng     DECIMAL(10,7)  NOT NULL,
+    searched_at         DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '검색일시',
     PRIMARY KEY (recent_id),
     KEY idx_recent_route_member (member_id, searched_at),
     CONSTRAINT fk_recent_route_member FOREIGN KEY (member_id) REFERENCES member (member_id) ON DELETE CASCADE
@@ -116,20 +141,23 @@ CREATE TABLE IF NOT EXISTS recent_route (
 
 -- ⑦ 저장경로 (경로 선은 저장하지 않고 불러올 때 다시 탐색)
 CREATE TABLE IF NOT EXISTS saved_route (
-    route_id           BIGINT         NOT NULL AUTO_INCREMENT COMMENT '저장경로번호',
-    member_id          BIGINT         NOT NULL COMMENT '회원번호',
-    name               VARCHAR(30)    NOT NULL COMMENT '경로이름',
-    origin_address     VARCHAR(200)   NOT NULL,
-    origin_lat         DECIMAL(10,7)  NOT NULL,
-    origin_lng         DECIMAL(10,7)  NOT NULL,
-    destination_address VARCHAR(200)  NOT NULL,
-    destination_lat    DECIMAL(10,7)  NOT NULL,
-    destination_lng    DECIMAL(10,7)  NOT NULL,
-    max_slope_level    INT                NULL COMMENT '최대경사단계',
-    distance_m         INT                NULL COMMENT '총거리(m)',
-    duration_min       INT                NULL COMMENT '예상소요시간(분)',
-    created_at         DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '저장일시',
+    route_id            BIGINT         NOT NULL AUTO_INCREMENT COMMENT '저장경로번호',
+    member_id           BIGINT         NOT NULL COMMENT '회원번호',
+    name                VARCHAR(30)    NOT NULL COMMENT '경로이름',
+    origin_name         VARCHAR(100)       NULL COMMENT '출발지 이름',
+    origin_address      VARCHAR(200)   NOT NULL,
+    origin_lat          DECIMAL(10,7)  NOT NULL,
+    origin_lng          DECIMAL(10,7)  NOT NULL,
+    destination_name    VARCHAR(100)       NULL COMMENT '도착지 이름',
+    destination_address VARCHAR(200)   NOT NULL,
+    destination_lat     DECIMAL(10,7)  NOT NULL,
+    destination_lng     DECIMAL(10,7)  NOT NULL,
+    max_slope_level     INT                NULL COMMENT '최대경사단계',
+    distance_m          INT                NULL COMMENT '총거리(m)',
+    duration_min        INT                NULL COMMENT '예상소요시간(분)',
+    created_at          DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '저장일시',
     PRIMARY KEY (route_id),
+    KEY idx_saved_route_member (member_id, created_at),
     CONSTRAINT fk_saved_route_member FOREIGN KEY (member_id) REFERENCES member (member_id) ON DELETE CASCADE,
     CONSTRAINT fk_saved_route_slope  FOREIGN KEY (max_slope_level) REFERENCES slope_level (level)
 ) COMMENT '저장경로';

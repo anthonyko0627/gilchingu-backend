@@ -6,22 +6,25 @@
 
 | 역할 | 사용하는 것 |
 |---|---|
-| 서버 | Spring Boot 3 (Java 17), Spring Data JPA |
+| 서버 | Spring Boot 3 (Java 17), Spring Data JPA, Spring Security |
 | DB | MySQL 8 (`db/schema.sql`, `db/seed.sql`) |
+| 로그인 | Google 로그인 (구글 ID 토큰 확인 → 우리 서버 토큰(JWT) 발급) |
 | 장소 검색 | 카카오 로컬 API (실시간 호출, 저장하지 않음) |
 | 도보 경로 | T맵 보행자 경로 API |
-| 경사 계산 | Open-Meteo Elevation API (경로 위 25m마다 고도를 재서 계산) |
-| 저장용 주소·좌표 | 행정안전부 주소·좌표 API (다음 단계) |
-| 로그인 | Google 로그인 (다음 단계) |
+| 경사 계산 | Open-Meteo Elevation API (경로 위 25m마다 고도를 재서 계산) + 실측·제보로 확인된 경사 |
+| 저장용 주소·좌표 | 행정안전부 도로명주소 검색 API + 좌표제공 API (UTM-K → WGS84 변환) |
 
 ## 폴더 구조
 
 ```
-├── db/            MySQL 스키마(schema.sql)와 기준 데이터(seed.sql)
-├── docs/          작업 기록
-├── src/           서버 코드 (com.gilchingu)
+├── db/
+│   ├── schema.sql      MySQL 테이블 (새로 만들 때)
+│   ├── seed.sql        경사 5단계 기준 데이터
+│   └── migration/      이미 만든 DB를 새 버전으로 올리는 SQL
+├── docs/               작업 기록
+├── src/                서버 코드 (com.gilchingu)
 ├── build.gradle
-└── .env.example   키·비밀번호 예시
+└── .env.example        키·비밀번호 예시
 ```
 
 ## 실행하기
@@ -35,65 +38,109 @@ mysql -u root -p < db/schema.sql
 mysql -u root -p < db/seed.sql
 ```
 
+첫 버전(v1) 스키마로 이미 DB를 만들었다면 아래 한 줄로 올려요.
+
+```bash
+mysql -u root -p < db/migration/V2__login_saved_report.sql
+```
+
 ### 2. 서버 실행
 
 JDK 17 이상이 필요해요.
 
-1. `.env.example`을 복사해서 `.env`로 이름을 바꾸고 DB 비밀번호와 API 키를 채워요. (`.env`는 git에 올라가지 않아요)
+1. `.env.example`을 복사해서 `.env`로 이름을 바꾸고 값을 채워요. (`.env`는 git에 올라가지 않아요)
 2. 실행해요.
 
 ```bash
 ./gradlew bootRun        # Windows: gradlew.bat bootRun
+./gradlew test           # 테스트 (MySQL 없이 메모리 DB로 돌아가요)
 ```
 
 IntelliJ에서는 이 폴더를 열고 `GilchinguApplication`을 실행해도 돼요.
 
-### API 키 받는 곳
+### 키·설정 받는 곳 (`.env`)
 
-| 키 | 받는 곳 |
-|---|---|
-| `KAKAO_REST_API_KEY` | 카카오 디벨로퍼스 > 내 애플리케이션 > 앱 키 > REST API 키 |
-| `TMAP_APP_KEY` | SK open API(openapi.sk.com) > 앱 만들기 > TMAP 사용 신청 |
+| 이름 | 받는 곳 | 없으면 |
+|---|---|---|
+| `KAKAO_REST_API_KEY` | 카카오 디벨로퍼스 > 내 애플리케이션 > 앱 키 > REST API 키 | 장소 검색이 `KAKAO_KEY_MISSING` |
+| `TMAP_APP_KEY` | SK open API(openapi.sk.com) > 앱 만들기 > TMAP 사용 신청 | 경로 검색이 `TMAP_KEY_MISSING` |
+| `GOOGLE_CLIENT_ID` | 구글 클라우드 콘솔 > API 및 서비스 > 사용자 인증 정보 > OAuth 클라이언트 ID (웹). 승인된 자바스크립트 원본에 프론트 주소 등록 | 구글 로그인이 `GOOGLE_CLIENT_ID_MISSING` |
+| `JWT_SECRET` | 32자 이상 아무 문자열 (직접 만들기) | 켤 때마다 임시 키 → 서버를 다시 켜면 모두 다시 로그인 |
+| `ADMIN_EMAILS` | 관리자 이메일 (쉼표로 구분) | 관리자 없음 |
+| `JUSO_SEARCH_KEY`, `JUSO_COORD_KEY` | business.juso.go.kr > API 신청 > 도로명주소 검색 API, 좌표제공 API (키 2개) | 저장 장소에 화면에서 보낸 주소·좌표를 그대로 저장 |
+| `DEV_LOGIN` | `true`면 구글 없이 로그인하는 `POST /api/auth/dev-login`을 열어요. **개발 PC에서만** | 꺼짐 |
 
 ## API
 
+로그인이 필요한 API는 `Authorization: Bearer {accessToken}` 헤더를 보내요. 오류는 모두 `{ "code": "...", "message": "..." }` 모양이에요.
+
+### 누구나
+
 | 방법 | 주소 | 설명 |
 |---|---|---|
+| POST | `/api/auth/google` | 구글 로그인. `{ idToken, agreeTerms }` → 처음이면 `signupRequired: true` (약관 동의 후 `agreeTerms: true`로 다시) |
 | GET | `/api/slope-levels` | 경사 5단계 기준표 |
 | GET | `/api/places/search?query=평촌&lat=&lng=` | 장소 검색 (안양시 범위) |
-| POST | `/api/routes` | 이동 조건에 맞는 경로 검색 |
+| POST | `/api/routes` | 이동 조건에 맞는 경로 검색. 로그인했고 `condition`을 안 보내면 저장한 조건을 써요 |
+| GET | `/api/barriers?type=&lat=&lng=&radiusM=` | 이동장벽 목록 (계단·단차·엘리베이터·공사) |
 
-`POST /api/routes` 요청 예시:
+### 로그인한 회원
 
-```json
-{
-  "origin": { "name": "현재 위치", "lat": 37.3943, "lng": 126.9568 },
-  "destination": { "name": "평촌중앙공원", "lat": 37.3895, "lng": 126.9622 },
-  "condition": { "maxSlopeLevel": 3, "avoidStairs": true, "avoidCurb": true, "preferElevator": true }
-}
-```
+| 방법 | 주소 | 설명 |
+|---|---|---|
+| GET | `/api/me` | 내 정보 + 설정 + 이동 조건 |
+| PATCH | `/api/me/settings` | `{ fontSize: NORMAL/LARGE/XLARGE, notify, mobility }` (보낸 값만 바뀜) |
+| GET · PUT | `/api/me/condition` | 이동 조건 `{ maxSlopeLevel, avoidStairs, avoidCurb, preferElevator }` |
+| GET · POST | `/api/me/places` | 저장 장소. 주소·좌표는 행안부 값으로 바꿔 저장, 같은 도로명주소는 `DUPLICATE_PLACE` |
+| PATCH · DELETE | `/api/me/places/{id}` | 별칭 바꾸기 `{ alias }` · 삭제 |
+| GET · POST | `/api/me/routes` | 저장 경로 (경로 선은 저장하지 않고 불러올 때 다시 검색) |
+| PATCH · DELETE | `/api/me/routes/{id}` | 이름 바꾸기 `{ name }` · 삭제 |
+| GET · POST · DELETE | `/api/me/recent-routes` | 최근 경로 (20개까지, 같은 출발·도착은 맨 위로) · 전체 지우기 |
+| DELETE | `/api/me/recent-routes/{id}` | 최근 경로 한 개 지우기 |
+| POST | `/api/me/import` | 로그인 전 이 기기(localStorage)에 쌓은 조건·설정·장소·경로·최근 경로를 계정으로 옮기기 |
+| POST | `/api/reports` | 불편 구간 제보. JSON, 또는 사진이 있으면 form-data(`report` JSON + `photo`, 10MB까지) |
+| GET | `/api/me/reports` | 내 제보와 처리 상태 |
+| GET | `/api/reports/{id}/photo` | 제보 사진 (제보한 사람·관리자만) |
 
-오류는 `{ "code": "...", "message": "..." }` 모양으로 보내요. 화면은 `code`로 나눠요.
+### 관리자 (`ADMIN_EMAILS`)
+
+| 방법 | 주소 | 설명 |
+|---|---|---|
+| GET | `/api/admin/reports?status=` | 제보 목록 (상태를 주면 오래된 순) |
+| PATCH | `/api/admin/reports/{id}` | 처리 `{ status: CHECKING/APPLIED/REJECTED, memo, barrier, slopePercent }`. 반영하면 이동장벽 또는 확인된 경사로 등록 |
+| POST · PATCH · DELETE | `/api/admin/barriers`, `/api/admin/barriers/{id}` | 이동장벽 등록 · 고치기(이용 가능 여부 등) · 삭제 |
+| POST | `/api/admin/barriers/import?replace=` | 공공데이터 CSV 올리기 (form-data `file`) |
+| GET · POST · DELETE | `/api/admin/verified-slopes` | 현장에서 잰 경사 |
+
+공공데이터 CSV 첫 줄은 `type,place_name,latitude,longitude,detail,available` 이에요. 자세한 내용은 작업 기록 11장을 봐요.
+
+### 경로 검색 응답에서 알아둘 것
+
+- 조건에 맞는 길이 하나도 없으면 오류가 아니라 `noMatchingRoute: true`예요.
+- `routes[].stairsCount`, `curbCount`, `barriers`(경로 위 장벽), `warnings`(예: "단차(턱) 1곳 포함")를 보내요.
+- `sections[].estimated`가 `false`면 실측·제보로 확인된 경사가 들어간 구간이에요.
 
 | code | 뜻 |
 |---|---|
-| `OUT_OF_SERVICE_AREA` | 안양시 밖 → "아직 이 지역은 안내하지 못해요" 화면 |
+| `OUT_OF_SERVICE_AREA` | 안양시 밖 |
 | `ROUTE_NOT_FOUND` | 갈 수 있는 길이 없음 |
-| `TMAP_KEY_MISSING`, `KAKAO_KEY_MISSING` | 키를 아직 안 넣음 |
-
-조건에 맞는 길이 하나도 없으면 오류가 아니라 `noMatchingRoute: true`로 보내요.
+| `LOGIN_REQUIRED` / `FORBIDDEN` | 로그인 필요 / 권한 없음 |
+| `TMAP_KEY_MISSING`, `KAKAO_KEY_MISSING`, `GOOGLE_CLIENT_ID_MISSING` | 키를 아직 안 넣음 |
 
 ## 명세서와 달라진 점
 
-- 회원 테이블: Google 로그인을 쓰기로 해서 아이디·비밀번호 대신 `google_sub`(구글 계정 고유 번호)를 넣었어요.
+- 회원: 아이디·비밀번호 대신 `google_sub`(구글 계정 고유 번호). 이동 방식(`mobility`)과 약관 동의 일시(`terms_agreed_at`)를 더했어요.
+- 글자 크기: `SMALL / NORMAL / LARGE` → 화면과 같은 `NORMAL / LARGE / XLARGE`.
+- 제보: 장소명(`place_name`), 처리 메모(`admin_memo`)를 더했어요.
+- 저장장소·최근경로·저장경로: 검색 결과 이름(`place_name`, `origin_name`, `destination_name`)을 더했어요.
+- 새 테이블 `verified_slope`: 실측·제보로 확인한 경사. 경로 구간의 `estimated: false` 근거예요.
 - 경사 5단계 수치(`db/seed.sql`)는 디자인 시안 기준 초안이에요. 팀에서 확정하면 이 파일만 바꾸면 돼요.
 
 ## 남은 일
 
-- [ ] Google 로그인
-- [ ] 저장 API (장소·경로·최근 경로), 이동 조건 API
-- [ ] 제보 API, 이동장벽 목록 API (`GET /api/barriers`), 관리자
-- [ ] 단차 회피·엘리베이터 우선을 경로 계산에 반영 (이동장벽 테이블 데이터 필요)
-- [ ] `member.font_size` 값을 프론트와 맞추기 (`NORMAL / LARGE / XLARGE`)
+- [ ] 실제 키(T맵·카카오·구글·행안부)를 넣고 실제 응답 확인
+- [ ] 안양시 공공데이터(계단·엘리베이터 등)를 CSV로 정리해서 넣기
+- [ ] 지원 지역을 사각형 대신 안양시 실제 경계로 판단
+- [ ] 회원 탈퇴
 
 자세한 내용은 [`docs/mvp-work-log.md`](docs/mvp-work-log.md)에 있어요.

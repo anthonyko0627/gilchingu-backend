@@ -3,6 +3,10 @@ package com.gilchingu.barrier;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
+import org.hibernate.annotations.UpdateTimestamp;
+
+import com.gilchingu.common.Decimals;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -15,35 +19,87 @@ import jakarta.persistence.Table;
 @Table(name = "barrier")
 public class Barrier {
 
+    public static final String SOURCE_PUBLIC_DATA = "PUBLIC_DATA";
+    public static final String SOURCE_REPORT = "REPORT";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "barrier_id")
     private Long id;
 
     /** STAIRS / CURB / ELEVATOR / CONSTRUCTION / ETC */
+    @Column(nullable = false, length = 20)
     private String type;
 
-    @Column(name = "place_name")
+    @Column(name = "place_name", length = 100)
     private String placeName;
 
+    @Column(nullable = false, precision = 10, scale = 7)
     private BigDecimal latitude;
 
+    @Column(nullable = false, precision = 10, scale = 7)
     private BigDecimal longitude;
 
+    @Column(length = 500)
     private String detail;
 
+    @Column(nullable = false)
     private Boolean available;
 
     /** PUBLIC_DATA / REPORT */
+    @Column(nullable = false, length = 20)
     private String source;
 
-    @Column(name = "report_id")
+    @Column(name = "report_id", unique = true)
     private Long reportId;
 
-    @Column(name = "updated_at", insertable = false, updatable = false)
+    @UpdateTimestamp
+    @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
     protected Barrier() {
+    }
+
+    public static Barrier of(BarrierType type, String placeName, double lat, double lng, String detail,
+                             boolean available, String source, Long reportId) {
+        Barrier b = new Barrier();
+        b.type = type.name();
+        b.placeName = placeName;
+        b.latitude = Decimals.coord(lat);
+        b.longitude = Decimals.coord(lng);
+        b.detail = detail;
+        b.available = available;
+        b.source = source;
+        b.reportId = reportId;
+        return b;
+    }
+
+    /** null 인 값은 그대로 둔다. */
+    public void update(BarrierType type, String placeName, String detail, Boolean available) {
+        if (type != null) {
+            this.type = type.name();
+        }
+        if (placeName != null) {
+            this.placeName = placeName;
+        }
+        if (detail != null) {
+            this.detail = detail;
+        }
+        if (available != null) {
+            this.available = available;
+        }
+    }
+
+    public double lat() {
+        return latitude.doubleValue();
+    }
+
+    public double lng() {
+        return longitude.doubleValue();
+    }
+
+    public BarrierType barrierType() {
+        return BarrierType.valueOf(type);
     }
 
     public Long getId() {

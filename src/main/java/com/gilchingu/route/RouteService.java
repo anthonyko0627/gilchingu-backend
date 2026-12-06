@@ -9,39 +9,61 @@ import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
+import com.gilchingu.barrier.BarrierService;
 import com.gilchingu.common.ApiException;
 import com.gilchingu.config.GilchinguProperties;
+import com.gilchingu.member.ConditionDto;
+import com.gilchingu.member.MemberService;
+import com.gilchingu.route.RouteBarrierAnalyzer.BarrierPoint;
 import com.gilchingu.route.RouteSearchResponse.Route;
+import com.gilchingu.route.SlopeAnalyzer.VerifiedPoint;
 import com.gilchingu.route.elevation.OpenMeteoElevationClient;
 import com.gilchingu.route.tmap.TmapPedestrianClient;
 import com.gilchingu.route.tmap.TmapRoute;
 import com.gilchingu.slope.SlopeClassifier;
 import com.gilchingu.slope.SlopeClassifier.Classifier;
+import com.gilchingu.slope.VerifiedSlopeRepository;
+import com.gilchingu.common.Decimals;
 
 /**
  * 경로 검색 흐름
  * 1. 지원 지역(안양시) 안인지 확인
  * 2. T맵에서 후보 경로를 받는다 (추천 / 계단 제외 / 최단)
- * 3. 경로 위 고도를 재서 구간별 경사 단계를 계산한다
- * 4. 이동 조건에 맞는지 판단하고, 조건에 맞는 가장 짧은 길을 추천한다
+ * 3. 경로 위 고도를 재서 구간별 경사 단계를 계산한다 (확인된 경사 지점은 그 값을 쓴다)
+ * 4. 경로 위 이동장벽(계단·단차·공사·엘리베이터)을 찾는다
+ * 5. 이동 조건에 맞는지 판단하고, 조건에 맞는 길 중 (거리 + 벌점)이 가장 작은 길을 추천한다
  */
 @Service
 public class RouteService {
+
+    /** 경로 주변 장벽·확인된 경사를 DB에서 꺼낼 때 경로 사각형을 넓히는 여유(m) */
+    private static final double LOOKUP_MARGIN_M = 60;
 
     private final GilchinguProperties properties;
     private final TmapPedestrianClient tmapClient;
     private final OpenMeteoElevationClient elevationClient;
     private final SlopeClassifier slopeClassifier;
+    private final BarrierService barrierService;
+    private final VerifiedSlopeRepository verifiedSlopeRepository;
+    private final MemberService memberService;
 
     public RouteService(GilchinguProperties properties, TmapPedestrianClient tmapClient,
-                        OpenMeteoElevationClient elevationClient, SlopeClassifier slopeClassifier) {
+                        OpenMeteoElevationClient elevationClient, SlopeClassifier slopeClassifier,
+                        BarrierService barrierService, VerifiedSlopeRepository verifiedSlopeRepository,
+                        MemberService memberService) {
         this.properties = properties;
         this.tmapClient = tmapClient;
         this.elevationClient = elevationClient;
         this.slopeClassifier = slopeClassifier;
+        this.barrierService = barrierService;
+        this.verifiedSlopeRepository = verifiedSlopeRepository;
+        this.memberService = memberService;
     }
 
-    public RouteSearchResponse search(RouteRequest request) {
+    /**
+     * @param memberId 로그인했으면 회원번호. 요청에 이동 조건이 없으면 저장해 둔 조건을 쓴다.
+     */
+    public RouteSearchResponse search(RouteRequest request, Long memberId) {
         LatLng origin = request.origin().toLatLng();
         LatLng destination = request.destination().toLatLng();
         GilchinguProperties.ServiceArea area = properties.serviceArea();
@@ -50,7 +72,7 @@ public class RouteService {
                     "지금은 경기도 안양시 안에서만 길을 찾을 수 있어요.");
         }
 
-        RouteRequest.Condition condition = request.conditionOrDefault();
+        RouteRequest.Condition condition = resolveCondition(request, memberId);
         List<String> options = new ArrayList<>();
         options.add(TmapPedestrianClient.OPTION_RECOMMEND);
         if (condition.avoidStairsOrDefault()) {
@@ -71,60 +93,84 @@ public class RouteService {
             throw new ApiException(HttpStatus.NOT_FOUND, "ROUTE_NOT_FOUND", "갈 수 있는 길을 찾지 못했어요.");
         }
 
+        // 후보 경로 전체를 감싸는 범위의 장벽·확인된 경사를 한 번에 꺼낸다
+        List<LatLng> allPoints = unique.values().stream().flatMap(r -> r.path().stream()).toList();
+        double[] box = GeoUtils.boundingBox(allPoints, LOOKUP_MARGIN_M);
+        List<BarrierPoint> barriers = barrierService.inBox(box[0], box[1], box[2], box[3]).stream()
+                .map(b -> new BarrierPoint(b.getId(), b.barrierType(), b.getPlaceName(), new LatLng(b.lat(), b.lng()),
+                        Boolean.TRUE.equals(b.getAvailable()), b.getDetail(), b.getSource()))
+                .toList();
+        List<VerifiedPoint> verified = verifiedSlopeRepository.findByLatitudeBetweenAndLongitudeBetween(
+                        Decimals.coord(box[0]), Decimals.coord(box[1]), Decimals.coord(box[2]), Decimals.coord(box[3]))
+                .stream().map(v -> new VerifiedPoint(new LatLng(v.lat(), v.lng()), v.getSlopePercent().doubleValue()))
+                .toList();
+
         Classifier classifier = slopeClassifier.load();
-        int interval = properties.elevation().sampleIntervalM();
         List<Route> routes = new ArrayList<>();
         int index = 0;
         for (TmapRoute r : unique.values()) {
-            routes.add(toRoute("r" + (++index), r, classifier, interval, condition));
+            routes.add(toRoute("r" + (++index), r, classifier, condition, barriers, verified));
         }
         return pickRecommended(routes);
     }
 
-    private Route toRoute(String id, TmapRoute r, Classifier classifier, int interval, RouteRequest.Condition c) {
-        List<LatLng> samples = GeoUtils.resample(r.path(), interval);
+    private RouteRequest.Condition resolveCondition(RouteRequest request, Long memberId) {
+        if (request.condition() != null || memberId == null) {
+            return request.conditionOrDefault();
+        }
+        ConditionDto saved = ConditionDto.from(memberService.condition(memberId));
+        return new RouteRequest.Condition(saved.maxSlopeLevel(), saved.avoidStairs(), saved.avoidCurb(),
+                saved.preferElevator());
+    }
+
+    private Route toRoute(String id, TmapRoute r, Classifier classifier, RouteRequest.Condition c,
+                          List<BarrierPoint> barriers, List<VerifiedPoint> verified) {
+        GilchinguProperties.Barrier barrierConfig = properties.barrier();
+        List<LatLng> samples = GeoUtils.resample(r.path(), properties.elevation().sampleIntervalM());
         List<Double> elevations = elevationClient.elevations(samples);
-        SlopeAnalyzer.Result slope = SlopeAnalyzer.analyze(samples, elevations, classifier);
+        SlopeAnalyzer.Result slope = SlopeAnalyzer.analyze(samples, elevations, classifier, verified,
+                barrierConfig.nearRouteM());
+        RouteBarrierAnalyzer.Result found = RouteBarrierAnalyzer.analyze(r, barriers,
+                new RouteBarrierAnalyzer.Condition(c.avoidStairsOrDefault(), c.avoidCurbOrDefault(),
+                        c.preferElevatorOrDefault()),
+                barrierConfig.nearRouteM(), barrierConfig.elevatorSearchM());
 
         List<String> warnings = new ArrayList<>();
         boolean slopeOk = slope.maxLevel() <= c.maxSlopeLevelOrDefault();
-        boolean stairsOk = !c.avoidStairsOrDefault() || r.stairsCount() == 0;
         if (!slopeOk) {
             warnings.add(slope.maxLevel() + "단계 경사 포함 · 내 조건(" + c.maxSlopeLevelOrDefault() + "단계) 초과");
         }
-        if (r.stairsCount() > 0) {
-            warnings.add("계단 " + r.stairsCount() + "곳 포함");
-        }
+        warnings.addAll(found.warnings());
         List<double[]> path = r.path().stream().map(p -> new double[] {p.lat(), p.lng()}).toList();
-        return new Route(id, "", false, slopeOk && stairsOk, r.totalDistanceM(),
-                (int) Math.ceil(r.totalTimeSec() / 60.0), slope.maxLevel(), r.stairsCount(),
-                warnings, slope.sections(), path, r.steps());
+        return new Route(id, "", false, slopeOk && !found.violatesCondition(), r.totalDistanceM(),
+                (int) Math.ceil(r.totalTimeSec() / 60.0), slope.maxLevel(), found.stairsCount(), found.curbCount(),
+                warnings, slope.sections(), path, r.steps(), found.barriers(), found.penaltyM());
     }
 
-    /** 조건에 맞는 길 중 가장 짧은 길을 추천하고, 전체에서 가장 짧은 길도 따로 표시한다. */
+    /**
+     * 조건에 맞는 길 중 (거리 + 벌점)이 가장 작은 길을 추천하고, 전체에서 가장 짧은 길도 따로 표시한다.
+     * 벌점: "엘리베이터 우선"일 때 쓸 수 있는 엘리베이터가 없는 육교·지하보도
+     */
     static RouteSearchResponse pickRecommended(List<Route> routes) {
         Route best = routes.stream().filter(Route::meetsCondition)
-                .min(Comparator.comparingInt(Route::distanceM)).orElse(null);
+                .min(Comparator.comparingInt((Route r) -> r.distanceM() + r.penaltyM())
+                        .thenComparingInt(Route::distanceM))
+                .orElse(null);
         Route shortest = routes.stream().min(Comparator.comparingInt(Route::distanceM)).orElseThrow();
 
         List<Route> result = new ArrayList<>();
         if (best != null) {
-            result.add(withLabel(best, "조건에 맞는 길", true));
+            result.add(best.withLabel("조건에 맞는 길", true));
         }
         if (best == null || !shortest.id().equals(best.id())) {
-            result.add(withLabel(shortest, "가장 짧은 길", false));
+            result.add(shortest.withLabel("가장 짧은 길", false));
         }
         for (Route r : routes) {
             boolean added = result.stream().anyMatch(x -> x.id().equals(r.id()));
             if (!added) {
-                result.add(withLabel(r, r.meetsCondition() ? "다른 길" : "다른 길 (조건 초과)", false));
+                result.add(r.withLabel(r.meetsCondition() ? "다른 길" : "다른 길 (조건 초과)", false));
             }
         }
         return new RouteSearchResponse(best == null, result);
-    }
-
-    private static Route withLabel(Route r, String label, boolean recommended) {
-        return new Route(r.id(), label, recommended, r.meetsCondition(), r.distanceM(), r.durationMin(),
-                r.maxSlopeLevel(), r.stairsCount(), r.warnings(), r.sections(), r.path(), r.steps());
     }
 }

@@ -21,6 +21,54 @@ public final class GeoUtils {
     }
 
     /**
+     * 점에서 선분까지 가장 가까운 거리(m). 짧은 거리라 그 근처를 평면으로 보고 계산한다.
+     */
+    public static double distanceToSegmentM(LatLng p, LatLng a, LatLng b) {
+        double mPerDegLat = 111_195;
+        double mPerDegLng = 111_195 * Math.cos(Math.toRadians(p.lat()));
+        double ax = (a.lng() - p.lng()) * mPerDegLng;
+        double ay = (a.lat() - p.lat()) * mPerDegLat;
+        double bx = (b.lng() - p.lng()) * mPerDegLng;
+        double by = (b.lat() - p.lat()) * mPerDegLat;
+        double dx = bx - ax;
+        double dy = by - ay;
+        double lengthSq = dx * dx + dy * dy;
+        double t = lengthSq == 0 ? 0 : Math.max(0, Math.min(1, -(ax * dx + ay * dy) / lengthSq));
+        double x = ax + t * dx;
+        double y = ay + t * dy;
+        return Math.sqrt(x * x + y * y);
+    }
+
+    /** 점에서 경로 선까지 가장 가까운 거리(m) */
+    public static double distanceToPathM(LatLng p, List<LatLng> path) {
+        if (path.isEmpty()) {
+            return Double.MAX_VALUE;
+        }
+        if (path.size() == 1) {
+            return distanceM(p, path.get(0));
+        }
+        double min = Double.MAX_VALUE;
+        for (int i = 1; i < path.size(); i++) {
+            min = Math.min(min, distanceToSegmentM(p, path.get(i - 1), path.get(i)));
+        }
+        return min;
+    }
+
+    /** 경로 전체를 감싸는 사각형 [minLat, maxLat, minLng, maxLng] 을 marginM 만큼 넓혀서 */
+    public static double[] boundingBox(List<LatLng> points, double marginM) {
+        double minLat = Double.MAX_VALUE, maxLat = -Double.MAX_VALUE, minLng = Double.MAX_VALUE, maxLng = -Double.MAX_VALUE;
+        for (LatLng p : points) {
+            minLat = Math.min(minLat, p.lat());
+            maxLat = Math.max(maxLat, p.lat());
+            minLng = Math.min(minLng, p.lng());
+            maxLng = Math.max(maxLng, p.lng());
+        }
+        double dLat = marginM / 111_195;
+        double dLng = marginM / (111_195 * Math.cos(Math.toRadians((minLat + maxLat) / 2)));
+        return new double[] {minLat - dLat, maxLat + dLat, minLng - dLng, maxLng + dLng};
+    }
+
+    /**
      * 경로 선 위에 intervalM 간격으로 점을 다시 찍는다. 처음과 끝 점은 항상 들어간다.
      * 고도를 일정한 간격으로 재야 구간별 경사를 비교할 수 있다.
      */

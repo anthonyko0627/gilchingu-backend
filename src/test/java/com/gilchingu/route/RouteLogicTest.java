@@ -96,6 +96,6 @@ class RouteLogicTest {
     }
 
     private Route route(String id, boolean meets, int distance) {
-        return new Route(id, "", false, meets, distance, 10, 3, 0, List.of(), List.of(), List.of(), List.of());
+        return new Route(id, "", false, meets, distance, 10, 3, 0, 0, List.of(), List.of(), List.of(), List.of(), List.of(), 0);
     }
 }

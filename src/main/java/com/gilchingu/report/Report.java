@@ -3,6 +3,10 @@ package com.gilchingu.report;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
+import org.hibernate.annotations.CreationTimestamp;
+
+import com.gilchingu.common.Decimals;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -20,25 +24,37 @@ public class Report {
     @Column(name = "report_id")
     private Long id;
 
-    @Column(name = "member_id")
+    @Column(name = "member_id", nullable = false)
     private Long memberId;
 
     /** STAIRS / CURB / STEEP / ELEVATOR_BROKEN / CONSTRUCTION / ETC */
+    @Column(nullable = false, length = 20)
     private String type;
 
+    @Column(name = "place_name", length = 100)
+    private String placeName;
+
+    @Column(nullable = false, precision = 10, scale = 7)
     private BigDecimal latitude;
 
+    @Column(nullable = false, precision = 10, scale = 7)
     private BigDecimal longitude;
 
+    @Column(nullable = false, length = 500)
     private String content;
 
     @Column(name = "photo_path")
     private String photoPath;
 
     /** RECEIVED / CHECKING / APPLIED / REJECTED */
+    @Column(nullable = false, length = 10)
     private String status;
 
-    @Column(name = "created_at", insertable = false, updatable = false)
+    @Column(name = "admin_memo", length = 500)
+    private String adminMemo;
+
+    @CreationTimestamp
+    @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
     @Column(name = "handled_at")
@@ -48,6 +64,48 @@ public class Report {
     private Long handlerId;
 
     protected Report() {
+    }
+
+    public static Report receive(Long memberId, ReportType type, String placeName, double lat, double lng,
+                                 String content, String photoPath) {
+        Report r = new Report();
+        r.memberId = memberId;
+        r.type = type.name();
+        r.placeName = placeName;
+        r.latitude = Decimals.coord(lat);
+        r.longitude = Decimals.coord(lng);
+        r.content = content;
+        r.photoPath = photoPath;
+        r.status = ReportStatus.RECEIVED.name();
+        return r;
+    }
+
+    /** 관리자가 상태를 바꾼다. 반영·반영 안 됨이면 처리 일시를 남긴다. */
+    public void handle(ReportStatus next, Long handlerId, String memo) {
+        this.status = next.name();
+        this.handlerId = handlerId;
+        if (memo != null) {
+            this.adminMemo = memo;
+        }
+        if (next.isFinished()) {
+            this.handledAt = LocalDateTime.now();
+        }
+    }
+
+    public ReportType reportType() {
+        return ReportType.valueOf(type);
+    }
+
+    public ReportStatus reportStatus() {
+        return ReportStatus.valueOf(status);
+    }
+
+    public double lat() {
+        return latitude.doubleValue();
+    }
+
+    public double lng() {
+        return longitude.doubleValue();
     }
 
     public Long getId() {
@@ -60,6 +118,10 @@ public class Report {
 
     public String getType() {
         return type;
+    }
+
+    public String getPlaceName() {
+        return placeName;
     }
 
     public BigDecimal getLatitude() {
@@ -80,6 +142,10 @@ public class Report {
 
     public String getStatus() {
         return status;
+    }
+
+    public String getAdminMemo() {
+        return adminMemo;
     }
 
     public LocalDateTime getCreatedAt() {
