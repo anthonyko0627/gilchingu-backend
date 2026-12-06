@@ -1,0 +1,9 @@
+# https://__DOMAIN__ → 백엔드. HTTPS 인증서(Let's Encrypt)는 Caddy 가 자동으로 받고 갱신한다.
+__DOMAIN__ {
+	encode gzip
+	# 제보 사진 업로드 (백엔드 한도보다 조금 크게)
+	request_body {
+		max_size 12MB
+	}
+	reverse_proxy 127.0.0.1:8080
+}

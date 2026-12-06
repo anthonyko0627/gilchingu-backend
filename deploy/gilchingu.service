@@ -1,0 +1,20 @@
+[Unit]
+Description=Gilchingu backend (Spring Boot)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=gilchingu
+Group=gilchingu
+WorkingDirectory=/opt/gilchingu
+# 키·비밀번호 (git 에 없음). setup-server.sh 가 env.example 을 복사해 둔다
+EnvironmentFile=/etc/gilchingu/env
+Environment=DEM_DIR=/opt/gilchingu/data/dem
+Environment=UPLOAD_DIR=/opt/gilchingu/uploads
+ExecStart=/usr/bin/java -Xmx__HEAP_MB__m -XX:+UseSerialGC -Duser.timezone=Asia/Seoul -jar /opt/gilchingu/app/gilchingu.jar --server.address=127.0.0.1 --server.forward-headers-strategy=framework
+Restart=on-failure
+RestartSec=10
+SuccessExitStatus=143
+
+[Install]
+WantedBy=multi-user.target
