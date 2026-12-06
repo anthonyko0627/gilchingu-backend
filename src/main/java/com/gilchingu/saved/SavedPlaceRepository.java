@@ -12,4 +12,7 @@ public interface SavedPlaceRepository extends JpaRepository<SavedPlace, Long> {
     Optional<SavedPlace> findByIdAndMemberId(Long id, Long memberId);
 
     boolean existsByMemberIdAndRoadAddress(Long memberId, String roadAddress);
+
+    /** 회원 탈퇴 때 */
+    long deleteByMemberId(Long memberId);
 }

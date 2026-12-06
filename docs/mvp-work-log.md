@@ -361,5 +361,30 @@ STAIRS,"안양시청 후문 계단",37.3949,126.9575,계단 14칸,true
 - [ ] 키 넣고 실제 응답 확인 (T맵·카카오·구글·행안부)
 - [ ] 안양시 공공데이터를 CSV로 정리해서 넣기
 - [ ] 지원 지역을 사각형 대신 안양시 실제 경계(다각형)로 판단
-- [ ] 회원 탈퇴 (제보는 남기고 개인정보만 지우는 방식 정하기)
+- [x] 회원 탈퇴 (12장)
 - [ ] 프론트엔드: 구글 로그인 버튼, `lib/store.js`를 API 호출로 바꾸기, 첫 로그인 때 `/api/me/import`
+
+## 12. 3단계 작업 (2026-12-06) — TiDB 배포 DB, 회원 탈퇴, 관리자 제보자 이름
+
+### 배포용 DB: TiDB Cloud Starter
+- 무료 플랜, 도쿄(ap-northeast-1), 지출 한도 $0 (카드 등록 없음 → 무료 한도를 넘으면 요금 대신 느려지거나 연결 거절)
+- 무료 한도: 데이터베이스 1개당 저장공간 5 GiB, 한 달 5천만 RU, 동시 연결 400개
+- `schema.sql`·`seed.sql`을 넣고 `ddl-auto=validate`로 엔티티와 테이블이 맞는 것 확인 (외래키·`ON UPDATE CURRENT_TIMESTAMP`·`COMMENT`·`CHECK` 모두 그대로 됨)
+- TiDB는 30분 넘은 연결, 340초 쉰 연결을 끊어서 연결 풀(HikariCP)을 맞춤: `max-lifetime` 5분, `idle-timeout` 4분, `keepalive-time` 2분, `minimum-idle` 1, `maximum-pool-size` 5
+- 접속 정보는 `.env`(`DB_URL`에 `sslMode=VERIFY_IDENTITY`)
+
+### 회원 탈퇴 `DELETE /api/me` (204)
+- 지움: 이동 조건, 저장 장소, 저장 경로, 최근 경로, 회원
+- 제보: 이동장벽·확인된 경사의 근거가 된 제보는 `member_id`·사진을 지우고 남김. 그 밖의 제보(접수·확인 중·반영 안 함)는 지움
+- 이 회원이 관리자로 처리한 제보는 `handler_id`만 비움
+- 사진 파일은 DB 변경이 커밋된 뒤에 지움 (중간에 실패해도 사진만 사라지는 일 없게)
+- 탈퇴한 회원의 토큰: 모든 회원 API가 `401 LOGIN_REQUIRED`. 저장·제보 처리·이동 조건 읽기 전에 회원이 있는지 먼저 확인해서 남은 토큰으로 새 데이터가 생기지 않음
+- 같은 구글 계정으로 다시 오면 처음 온 사람처럼 약관부터
+- DB: `report.member_id`를 비울 수 있게 바꿈 → `db/migration/V3__member_withdrawal.sql` (TiDB에도 반영함)
+
+### 관리자 제보 목록에 제보자 이름
+- `GET /api/admin/reports`, `PATCH /api/admin/reports/{id}` 응답에 `reporterName`, `reporterEmail`, `handlerName` 추가 (탈퇴한 사람은 `null`)
+
+### 확인한 것
+- 테스트 31개 통과 (탈퇴 흐름 2개 추가: 데이터·사진 지움, 반영된 제보만 이름 없이 남음, 남은 토큰 401, 처리한 관리자 탈퇴)
+- 실제 TiDB에서 개발용 로그인 → 장소·조건·제보 저장 → 탈퇴 → 남은 토큰 401, 모든 테이블이 비워진 것 확인

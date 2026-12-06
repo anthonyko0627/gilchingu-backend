@@ -11,4 +11,6 @@ public interface VerifiedSlopeRepository extends JpaRepository<VerifiedSlope, Lo
                                                                  BigDecimal minLng, BigDecimal maxLng);
 
     List<VerifiedSlope> findAllByOrderByUpdatedAtDesc();
+
+    boolean existsByReportId(Long reportId);
 }

@@ -11,4 +11,8 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
     List<Report> findAllByOrderByCreatedAtDesc();
 
     List<Report> findByStatusOrderByCreatedAtAsc(String status);
+
+    List<Report> findByMemberId(Long memberId);
+
+    List<Report> findByHandlerId(Long handlerId);
 }

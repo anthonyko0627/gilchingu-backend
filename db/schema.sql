@@ -1,7 +1,7 @@
 -- 길친구 DB 스키마 (MySQL 8)
 -- 데이터 명세서 v1.0.0(11/26) 기준 8개 테이블 + 확인된 경사(verified_slope).
 -- 바뀐 점은 README "바뀐 점 (명세서 대비)" 참고.
--- 이미 v1 스키마로 만든 DB는 db/migration/V2__login_saved_report.sql 을 실행하면 된다.
+-- 이미 만든 DB는 db/migration/ 의 SQL 을 차례로 실행하면 된다 (v1 → V2, v2 → V3).
 
 CREATE DATABASE IF NOT EXISTS gilchingu DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 USE gilchingu;
@@ -53,7 +53,7 @@ CREATE TABLE IF NOT EXISTS move_condition (
 -- ⑧ 제보 (이동장벽이 참조하므로 먼저 만든다)
 CREATE TABLE IF NOT EXISTS report (
     report_id     BIGINT         NOT NULL AUTO_INCREMENT COMMENT '제보번호',
-    member_id     BIGINT         NOT NULL COMMENT '회원번호',
+    member_id     BIGINT             NULL COMMENT '회원번호 (탈퇴하면 비움: 반영된 제보만 남음)',
     type          VARCHAR(20)    NOT NULL COMMENT 'STAIRS / CURB / STEEP / ELEVATOR_BROKEN / CONSTRUCTION / ETC',
     place_name    VARCHAR(100)       NULL COMMENT '장소명',
     latitude      DECIMAL(10,7)  NOT NULL COMMENT '위도(WGS84)',

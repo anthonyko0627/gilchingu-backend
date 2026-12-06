@@ -1,7 +1,11 @@
 package com.gilchingu.report;
 
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.http.HttpStatus;
@@ -14,6 +18,8 @@ import com.gilchingu.barrier.BarrierRepository;
 import com.gilchingu.barrier.BarrierType;
 import com.gilchingu.common.ApiException;
 import com.gilchingu.config.GilchinguProperties;
+import com.gilchingu.member.Member;
+import com.gilchingu.member.MemberRepository;
 import com.gilchingu.member.MemberService;
 import com.gilchingu.report.ReportDtos.AdminReportResponse;
 import com.gilchingu.report.ReportDtos.CreateReportRequest;
@@ -33,16 +39,19 @@ public class ReportService {
     private final BarrierRepository barrierRepository;
     private final VerifiedSlopeRepository verifiedSlopeRepository;
     private final MemberService memberService;
+    private final MemberRepository memberRepository;
     private final PhotoStorage photoStorage;
     private final GilchinguProperties properties;
 
     public ReportService(ReportRepository reportRepository, BarrierRepository barrierRepository,
                          VerifiedSlopeRepository verifiedSlopeRepository, MemberService memberService,
-                         PhotoStorage photoStorage, GilchinguProperties properties) {
+                         MemberRepository memberRepository, PhotoStorage photoStorage,
+                         GilchinguProperties properties) {
         this.reportRepository = reportRepository;
         this.barrierRepository = barrierRepository;
         this.verifiedSlopeRepository = verifiedSlopeRepository;
         this.memberService = memberService;
+        this.memberRepository = memberRepository;
         this.photoStorage = photoStorage;
         this.properties = properties;
     }
@@ -71,7 +80,7 @@ public class ReportService {
     /** 사진은 제보한 사람과 관리자만 볼 수 있다. */
     public PhotoStorage.Photo photo(Long reportId, Long memberId, boolean admin) {
         Report r = reportRepository.findById(reportId).orElseThrow(ReportService::notFound);
-        if (!admin && !r.getMemberId().equals(memberId)) {
+        if (!admin && !Objects.equals(r.getMemberId(), memberId)) {
             throw notFound();
         }
         PhotoStorage.Photo photo = photoStorage.load(r.getPhotoPath());
@@ -93,12 +102,15 @@ public class ReportService {
         Map<Long, Long> slopeByReport = verifiedSlopeRepository.findAll().stream()
                 .filter(v -> v.getReportId() != null)
                 .collect(Collectors.toMap(VerifiedSlope::getReportId, VerifiedSlope::getId, (a, b) -> a));
-        return reports.stream().map(r -> toAdmin(r, barrierByReport.get(r.getId()), slopeByReport.get(r.getId())))
+        Map<Long, Member> members = membersOf(reports);
+        return reports.stream()
+                .map(r -> toAdmin(r, members, barrierByReport.get(r.getId()), slopeByReport.get(r.getId())))
                 .toList();
     }
 
     @Transactional
     public AdminReportResponse handle(Long reportId, Long adminId, HandleReportRequest req) {
+        memberService.requireMember(adminId);
         Report r = reportRepository.findById(reportId).orElseThrow(ReportService::notFound);
         if (r.reportStatus().isFinished()) {
             throw new ApiException(HttpStatus.CONFLICT, "REPORT_ALREADY_HANDLED", "이미 처리가 끝난 제보예요.");
@@ -121,7 +133,7 @@ public class ReportService {
             }
         }
         r.handle(req.status(), adminId, req.memo());
-        return toAdmin(r, barrierId, slopeId);
+        return toAdmin(r, membersOf(List.of(r)), barrierId, slopeId);
     }
 
     /** 제보 종류 → 이동장벽 종류. 엘리베이터 고장·공사는 "이용할 수 없음"으로 등록한다. */
@@ -145,8 +157,26 @@ public class ReportService {
         return Barrier.of(type, placeName, r.lat(), r.lng(), detail, available, Barrier.SOURCE_REPORT, r.getId());
     }
 
-    private static AdminReportResponse toAdmin(Report r, Long barrierId, Long slopeId) {
-        return new AdminReportResponse(ReportResponse.from(r), r.getMemberId(), r.getHandlerId(), barrierId, slopeId);
+    /** 제보자·처리자 이름을 한 번에 읽는다 */
+    private Map<Long, Member> membersOf(Collection<Report> reports) {
+        Set<Long> ids = new HashSet<>();
+        for (Report r : reports) {
+            if (r.getMemberId() != null) {
+                ids.add(r.getMemberId());
+            }
+            if (r.getHandlerId() != null) {
+                ids.add(r.getHandlerId());
+            }
+        }
+        return memberRepository.findAllById(ids).stream().collect(Collectors.toMap(Member::getId, m -> m));
+    }
+
+    private static AdminReportResponse toAdmin(Report r, Map<Long, Member> members, Long barrierId, Long slopeId) {
+        Member reporter = r.getMemberId() == null ? null : members.get(r.getMemberId());
+        Member handler = r.getHandlerId() == null ? null : members.get(r.getHandlerId());
+        return new AdminReportResponse(ReportResponse.from(r), r.getMemberId(),
+                reporter == null ? null : reporter.getName(), reporter == null ? null : reporter.getEmail(),
+                r.getHandlerId(), handler == null ? null : handler.getName(), barrierId, slopeId);
     }
 
     private static ApiException notFound() {

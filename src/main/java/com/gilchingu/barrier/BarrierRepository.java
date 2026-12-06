@@ -20,4 +20,6 @@ public interface BarrierRepository extends JpaRepository<Barrier, Long> {
     @Modifying
     @Query("delete from Barrier b where b.source = :source")
     int deleteBySource(String source);
+
+    boolean existsByReportId(Long reportId);
 }

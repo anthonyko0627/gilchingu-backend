@@ -16,6 +16,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -374,7 +376,100 @@ class ApiFlowTest {
         mvc.perform(get("/api/barriers")).andExpect(jsonPath("$", hasSize(1)));
     }
 
+    // ---------- 회원 탈퇴 ----------
+
+    @Test
+    void 탈퇴하면_내_데이터는_지우고_반영된_제보는_이름_없이_남긴다() throws Exception {
+        String user = login("user-token");
+        String admin = login("admin-token");
+        mvc.perform(auth(put("/api/me/condition"), user).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"maxSlopeLevel\":2,\"avoidStairs\":true,\"avoidCurb\":true,\"preferElevator\":true}"));
+        mvc.perform(auth(post("/api/me/places"), user).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"alias\":\"집\",\"name\":\"안양시청\",\"roadAddress\":\"경기 안양시 동안구 시민대로 235\",\"lat\":37.3943,\"lng\":126.9568}"))
+                .andExpect(status().isCreated());
+        mvc.perform(auth(post("/api/me/routes"), user).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"origin\":{\"name\":\"출발\",\"lat\":37.39,\"lng\":126.95},\"destination\":{\"name\":\"도착\",\"lat\":37.391,\"lng\":126.95}}"))
+                .andExpect(status().isCreated());
+        addRecent(user, "출발", 37.39);
+
+        // 제보 2건: 하나는 반영(이동장벽의 근거), 하나는 아직 접수 상태. 둘 다 사진 포함
+        long applied = reportWithPhoto(user, "CURB", "보도 턱이 높아요");
+        long pending = reportWithPhoto(user, "ETC", "보도블록이 깨졌어요");
+        mvc.perform(auth(patch("/api/admin/reports/" + applied), admin).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"APPLIED\"}"))
+                .andExpect(jsonPath("$.reporterName").value("사용자"))
+                .andExpect(jsonPath("$.handlerName").value("관리자"));
+        // 관리자 목록에 제보자 이름·이메일이 보인다
+        mvc.perform(auth(get("/api/admin/reports"), admin))
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].reporterName").value("사용자"))
+                .andExpect(jsonPath("$[0].reporterEmail").value("user@test.com"));
+
+        List<String> photos = jdbc.queryForList("select \"photo_path\" from \"report\"", String.class);
+        assertEqualsText("2", String.valueOf(photos.stream().filter(p -> Files.exists(Path.of("build/test-uploads", p))).count()));
+
+        Long userId = jdbc.queryForObject("select \"member_id\" from \"member\" where \"email\" = 'user@test.com'", Long.class);
+        mvc.perform(auth(delete("/api/me"), user)).andExpect(status().isNoContent());
+
+        // 같은 토큰으로는 더 못 쓴다 (새로 저장도 안 된다)
+        mvc.perform(auth(get("/api/me"), user)).andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("LOGIN_REQUIRED"));
+        mvc.perform(auth(post("/api/me/recent-routes"), user).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"origin\":{\"name\":\"a\",\"lat\":37.39,\"lng\":126.95},\"destination\":{\"name\":\"b\",\"lat\":37.391,\"lng\":126.95}}"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(auth(post("/api/routes"), user).contentType(MediaType.APPLICATION_JSON).content(routeRequest(null)))
+                .andExpect(status().isUnauthorized());
+
+        for (String table : List.of("move_condition", "saved_place", "saved_route", "recent_route")) {
+            assertEqualsText(table + "=0", table + "=" + jdbc.queryForObject(
+                    "select count(*) from \"" + table + "\" where \"member_id\" = ?", Integer.class, userId));
+        }
+        assertEqualsText("0", String.valueOf(jdbc.queryForObject(
+                "select count(*) from \"member\" where \"email\" = 'user@test.com'", Integer.class)));
+        // 반영된 제보만 남고, 누가 보냈는지와 사진은 지워진다. 이동장벽은 그대로
+        assertEqualsText("[" + applied + "]", String.valueOf(jdbc.queryForList("select \"report_id\" from \"report\"", Long.class)));
+        assertEqualsText("null/null", jdbc.queryForObject(
+                "select concat(coalesce(cast(\"member_id\" as varchar), 'null'), '/', coalesce(\"photo_path\", 'null')) from \"report\"", String.class));
+        mvc.perform(get("/api/barriers").param("type", "CURB")).andExpect(jsonPath("$", hasSize(1)));
+        mvc.perform(auth(get("/api/admin/reports"), admin))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].memberId").doesNotExist())
+                .andExpect(jsonPath("$[0].reporterName").doesNotExist());
+        assertEqualsText("0", String.valueOf(photos.stream().filter(p -> Files.exists(Path.of("build/test-uploads", p))).count()));
+        mvc.perform(auth(get("/api/reports/" + pending + "/photo"), admin)).andExpect(status().isNotFound());
+
+        // 같은 구글 계정으로 다시 오면 처음 온 사람처럼 약관부터
+        mvc.perform(post("/api/auth/google").contentType(MediaType.APPLICATION_JSON).content("{\"idToken\":\"user-token\"}"))
+                .andExpect(jsonPath("$.signupRequired").value(true));
+    }
+
+    @Test
+    void 처리한_관리자가_탈퇴하면_처리자_칸만_비운다() throws Exception {
+        String user = login("user-token");
+        String admin = login("admin-token");
+        long id = reportWithPhoto(user, "CURB", "턱");
+        mvc.perform(auth(patch("/api/admin/reports/" + id), admin).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"REJECTED\",\"memo\":\"이미 고쳐졌어요\"}")).andExpect(status().isOk());
+
+        mvc.perform(auth(delete("/api/me"), admin)).andExpect(status().isNoContent());
+
+        mvc.perform(auth(get("/api/me/reports"), user))
+                .andExpect(jsonPath("$[0].status").value("REJECTED"))
+                .andExpect(jsonPath("$[0].adminMemo").value("이미 고쳐졌어요"));
+        assertEqualsText("0", String.valueOf(jdbc.queryForObject(
+                "select count(*) from \"report\" where \"handler_id\" is not null", Integer.class)));
+    }
+
     // ---------- 도우미 ----------
+
+    private long reportWithPhoto(String token, String type, String content) throws Exception {
+        MockMultipartFile report = new MockMultipartFile("report", "", MediaType.APPLICATION_JSON_VALUE,
+                ("{\"type\":\"" + type + "\",\"lat\":" + (START.lat() + 200 * M) + ",\"lng\":126.95,\"content\":\""
+                        + content + "\"}").getBytes(StandardCharsets.UTF_8));
+        MockMultipartFile photo = new MockMultipartFile("photo", "a.png", "image/png", png());
+        return body(mvc.perform(auth(multipart("/api/reports").file(report).file(photo), token))
+                .andExpect(status().isCreated())).get("id").asLong();
+    }
 
     private String login(String idToken) throws Exception {
         JsonNode res = body(mvc.perform(post("/api/auth/google").contentType(MediaType.APPLICATION_JSON)

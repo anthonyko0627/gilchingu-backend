@@ -35,9 +35,12 @@ public final class ReportDtos {
         }
     }
 
-    /** 관리자 화면용: 제보자, 처리자, 반영 결과까지 */
-    public record AdminReportResponse(ReportResponse report, Long memberId, Long handlerId, Long barrierId,
-                                      Long verifiedSlopeId) {
+    /**
+     * 관리자 화면용: 제보자, 처리자, 반영 결과까지.
+     * 제보자가 탈퇴했으면 memberId·reporterName·reporterEmail 이 모두 null 이다.
+     */
+    public record AdminReportResponse(ReportResponse report, Long memberId, String reporterName, String reporterEmail,
+                                      Long handlerId, String handlerName, Long barrierId, Long verifiedSlopeId) {
     }
 
     /**

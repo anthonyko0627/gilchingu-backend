@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.gilchingu.address.AddressService;
 import com.gilchingu.address.NormalizedAddress;
 import com.gilchingu.common.ApiException;
+import com.gilchingu.member.MemberService;
 import com.gilchingu.saved.SavedDtos.AddRecentRequest;
 import com.gilchingu.saved.SavedDtos.PlaceResponse;
 import com.gilchingu.saved.SavedDtos.RecentResponse;
@@ -27,13 +28,16 @@ public class SavedService {
     private final SavedRouteRepository routeRepository;
     private final RecentRouteRepository recentRepository;
     private final AddressService addressService;
+    private final MemberService memberService;
 
     public SavedService(SavedPlaceRepository placeRepository, SavedRouteRepository routeRepository,
-                        RecentRouteRepository recentRepository, AddressService addressService) {
+                        RecentRouteRepository recentRepository, AddressService addressService,
+                        MemberService memberService) {
         this.placeRepository = placeRepository;
         this.routeRepository = routeRepository;
         this.recentRepository = recentRepository;
         this.addressService = addressService;
+        this.memberService = memberService;
     }
 
     // ---------- 저장 장소 ----------
@@ -45,6 +49,7 @@ public class SavedService {
     /** 주소·좌표는 행안부 API 값으로 바꿔서 저장한다. 같은 도로명주소는 한 번만. */
     @Transactional
     public PlaceResponse savePlace(Long memberId, SavePlaceRequest req) {
+        memberService.requireMember(memberId);
         NormalizedAddress addr = addressService.normalize(req.name(), firstNonBlank(req.roadAddress(), req.address()),
                 req.lat(), req.lng());
         String roadAddress = cut(addr.roadAddress(), 200);
@@ -77,6 +82,7 @@ public class SavedService {
 
     @Transactional
     public RouteResponse saveRoute(Long memberId, SaveRouteRequest req) {
+        memberService.requireMember(memberId);
         Endpoint origin = req.origin().toEntity();
         Endpoint destination = req.destination().toEntity();
         String name = cut(firstNonBlank(req.name(), label(origin) + " → " + label(destination)), 30);
@@ -107,6 +113,7 @@ public class SavedService {
     /** 같은 출발·도착이면 맨 위로 올리고, 20개를 넘으면 오래된 것부터 지운다. */
     @Transactional
     public RecentResponse addRecent(Long memberId, AddRecentRequest req) {
+        memberService.requireMember(memberId);
         Endpoint origin = req.origin().toEntity();
         Endpoint destination = req.destination().toEntity();
         List<RecentRoute> existing = recentRepository.findByMemberIdOrderBySearchedAtDescIdDesc(memberId);

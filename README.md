@@ -38,11 +38,14 @@ mysql -u root -p < db/schema.sql
 mysql -u root -p < db/seed.sql
 ```
 
-첫 버전(v1) 스키마로 이미 DB를 만들었다면 아래 한 줄로 올려요.
+이미 만든 DB는 `db/migration/`의 SQL을 차례로 실행해서 올려요.
 
 ```bash
-mysql -u root -p < db/migration/V2__login_saved_report.sql
+mysql -u root -p < db/migration/V2__login_saved_report.sql   # v1 → v2
+mysql -u root -p < db/migration/V3__member_withdrawal.sql    # v2 → v3 (회원 탈퇴)
 ```
+
+테스트 배포 DB는 TiDB Cloud Starter(무료, 도쿄)를 써요. 접속 정보는 `.env`의 `DB_URL`·`DB_USERNAME`·`DB_PASSWORD`에 넣어요. 연결 풀은 TiDB가 오래된 연결을 끊는 것에 맞춰 `application.yml`에 설정해 뒀어요.
 
 ### 2. 서버 실행
 
@@ -89,6 +92,7 @@ IntelliJ에서는 이 폴더를 열고 `GilchinguApplication`을 실행해도 �
 | 방법 | 주소 | 설명 |
 |---|---|---|
 | GET | `/api/me` | 내 정보 + 설정 + 이동 조건 |
+| DELETE | `/api/me` | 회원 탈퇴 (204). 이동 조건·저장 장소·경로·최근 경로와 반영 안 된 제보는 지우고, 반영된 제보는 누가 보냈는지·사진을 지운 뒤 남겨요 |
 | PATCH | `/api/me/settings` | `{ fontSize: NORMAL/LARGE/XLARGE, notify, mobility }` (보낸 값만 바뀜) |
 | GET · PUT | `/api/me/condition` | 이동 조건 `{ maxSlopeLevel, avoidStairs, avoidCurb, preferElevator }` |
 | GET · POST | `/api/me/places` | 저장 장소. 주소·좌표는 행안부 값으로 바꿔 저장, 같은 도로명주소는 `DUPLICATE_PLACE` |
@@ -106,7 +110,7 @@ IntelliJ에서는 이 폴더를 열고 `GilchinguApplication`을 실행해도 �
 
 | 방법 | 주소 | 설명 |
 |---|---|---|
-| GET | `/api/admin/reports?status=` | 제보 목록 (상태를 주면 오래된 순) |
+| GET | `/api/admin/reports?status=` | 제보 목록 (상태를 주면 오래된 순). 한 건: `{ report, memberId, reporterName, reporterEmail, handlerId, handlerName, barrierId, verifiedSlopeId }` (탈퇴한 제보자는 `null`) |
 | PATCH | `/api/admin/reports/{id}` | 처리 `{ status: CHECKING/APPLIED/REJECTED, memo, barrier, slopePercent }`. 반영하면 이동장벽 또는 확인된 경사로 등록 |
 | POST · PATCH · DELETE | `/api/admin/barriers`, `/api/admin/barriers/{id}` | 이동장벽 등록 · 고치기(이용 가능 여부 등) · 삭제 |
 | POST | `/api/admin/barriers/import?replace=` | 공공데이터 CSV 올리기 (form-data `file`) |
@@ -131,7 +135,7 @@ IntelliJ에서는 이 폴더를 열고 `GilchinguApplication`을 실행해도 �
 
 - 회원: 아이디·비밀번호 대신 `google_sub`(구글 계정 고유 번호). 이동 방식(`mobility`)과 약관 동의 일시(`terms_agreed_at`)를 더했어요.
 - 글자 크기: `SMALL / NORMAL / LARGE` → 화면과 같은 `NORMAL / LARGE / XLARGE`.
-- 제보: 장소명(`place_name`), 처리 메모(`admin_memo`)를 더했어요.
+- 제보: 장소명(`place_name`), 처리 메모(`admin_memo`)를 더했어요. 회원이 탈퇴하면 반영된 제보만 남기 때문에 `member_id`는 비울 수 있어요(V3).
 - 저장장소·최근경로·저장경로: 검색 결과 이름(`place_name`, `origin_name`, `destination_name`)을 더했어요.
 - 새 테이블 `verified_slope`: 실측·제보로 확인한 경사. 경로 구간의 `estimated: false` 근거예요.
 - 경사 5단계 수치(`db/seed.sql`)는 디자인 시안 기준 초안이에요. 팀에서 확정하면 이 파일만 바꾸면 돼요.
@@ -141,6 +145,7 @@ IntelliJ에서는 이 폴더를 열고 `GilchinguApplication`을 실행해도 �
 - [ ] 실제 키(T맵·카카오·구글·행안부)를 넣고 실제 응답 확인
 - [ ] 안양시 공공데이터(계단·엘리베이터 등)를 CSV로 정리해서 넣기
 - [ ] 지원 지역을 사각형 대신 안양시 실제 경계로 판단
-- [ ] 회원 탈퇴
+- [x] 회원 탈퇴 (`DELETE /api/me`)
+- [ ] 배포: 서버 올릴 곳, 제보 사진 저장소(지금은 서버 폴더)
 
 자세한 내용은 [`docs/mvp-work-log.md`](docs/mvp-work-log.md)에 있어요.

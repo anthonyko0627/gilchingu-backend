@@ -16,4 +16,7 @@ public interface RecentRouteRepository extends JpaRepository<RecentRoute, Long> 
     @Modifying
     @Query("delete from RecentRoute r where r.memberId = :memberId")
     int deleteAllByMemberId(Long memberId);
+
+    /** 회원 탈퇴 때 */
+    long deleteByMemberId(Long memberId);
 }

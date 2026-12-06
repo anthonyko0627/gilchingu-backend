@@ -23,8 +23,16 @@ public class MemberService {
                 new ApiException(HttpStatus.UNAUTHORIZED, "LOGIN_REQUIRED", "회원 정보를 찾지 못했어요. 다시 로그인해 주세요."));
     }
 
+    /** 탈퇴한 회원의 토큰으로 새 데이터를 만들지 않게, 저장하기 전에 부른다. */
+    public void requireMember(Long memberId) {
+        if (!memberRepository.existsById(memberId)) {
+            get(memberId);
+        }
+    }
+
     @Transactional
     public MoveCondition condition(Long memberId) {
+        requireMember(memberId);
         return conditionRepository.findByMemberId(memberId)
                 .orElseGet(() -> conditionRepository.save(MoveCondition.defaults(memberId)));
     }

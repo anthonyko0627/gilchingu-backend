@@ -24,7 +24,8 @@ public class Report {
     @Column(name = "report_id")
     private Long id;
 
-    @Column(name = "member_id", nullable = false)
+    /** 탈퇴한 회원의 반영된 제보는 누가 보냈는지 지우고(null) 남긴다. */
+    @Column(name = "member_id")
     private Long memberId;
 
     /** STAIRS / CURB / STEEP / ELEVATOR_BROKEN / CONSTRUCTION / ETC */
@@ -90,6 +91,17 @@ public class Report {
         if (next.isFinished()) {
             this.handledAt = LocalDateTime.now();
         }
+    }
+
+    /** 회원 탈퇴: 반영된 제보는 이동장벽·확인된 경사의 근거로 남기되, 누가 보냈는지와 사진은 지운다. */
+    public void anonymize() {
+        this.memberId = null;
+        this.photoPath = null;
+    }
+
+    /** 처리한 관리자가 탈퇴하면 처리자 칸만 비운다. */
+    public void clearHandler() {
+        this.handlerId = null;
     }
 
     public ReportType reportType() {
