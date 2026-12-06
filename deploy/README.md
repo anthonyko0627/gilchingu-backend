@@ -14,17 +14,21 @@
 
 1. **Compute → Instances → Create instance**
    - Image: **Canonical Ubuntu 22.04** (또는 24.04)
-   - Shape: **Ampere `VM.Standard.A1.Flex`** (Always Free) — 2 OCPU / 12GB 정도. 자리가 없으면("Out of capacity") **`VM.Standard.E2.1.Micro`** (1GB, Always Free)
-   - Networking: 새 VCN·공개 서브넷, **공개 IPv4 주소 할당** 체크
-   - SSH keys: **Generate a key pair for me → 비밀키(Private key) 저장** (예: `C:\Users\USER\.ssh\oracle.key`)
+   - Shape: **Ampere `VM.Standard.A1.Flex`** (Always Free). 자리가 없으면("Out of capacity for shape … AD-1", 도쿄는 AD 가 1개라 흔함)
+     **Change shape → "Specialty and previous generation" → `VM.Standard.E2.1.Micro`** (1GB, Always Free. AMD 목록에는 없음)
+   - Networking: 새 VCN·**새 공용 서브넷**. 이 화면에서 VCN 을 새로 만들면 "공용 IPv4 자동 할당" 스위치가 꺼진 채 잠겨 있을 수 있다 → 만든 뒤 4번에서 붙인다
+   - SSH keys: **Generate a key pair for me → 비밀키(Private key) 저장**. 이 화면에서만 받을 수 있다
 2. **보안 목록(Security List)에 80·443 열기**
    Networking → Virtual cloud networks → (VCN) → Subnet → Security list → **Add Ingress Rules**
-   - Source CIDR `0.0.0.0/0`, TCP, Destination port `80` / 한 번 더 `443`
+   - Source CIDR `0.0.0.0/0`, TCP, Destination port `80,443`
 3. 인스턴스 화면의 **Public IP** 를 적어 둔다.
+4. Public IP 가 비어 있으면: 인스턴스 → **Networking → Attached VNICs → (VNIC) → IP administration → 사설 IP 줄 ⋯ → Edit → Ephemeral public IP**
+
+지금 운영 서버: `ubuntu@161.33.167.77`, 키는 `~/.ssh/oracle.key/ssh-key-2026-12-06.key` (내 PC 에만 있음, 잃어버리면 접속 불가)
 
 ## 2. 무료 주소 (DuckDNS)
 
-1. https://www.duckdns.org 에 로그인(깃허브 등) → 원하는 이름(예: `gilchingu`) 추가
+1. https://www.duckdns.org 에 로그인(깃허브 등) → 처음이면 reCaptcha 를 풀어야 domains 칸이 나온다 → 원하는 이름(예: `gilchingu`) 추가
 2. **current ip** 칸에 Oracle 공개 IP 를 넣고 update ip
    (Oracle 공개 IP 는 인스턴스를 지우지 않는 한 그대로라 자동 갱신은 없어도 된다)
 
@@ -38,7 +42,11 @@ chmod 600 ~/.ssh/oracle.key
 bash deploy/deploy.sh ubuntu@<공개IP> ~/.ssh/oracle.key --setup <duckdns이름> --dem
 ```
 
-설정이 끝나면 서버의 설정 파일을 채운다:
+이때는 설정 파일이 비어 있어서 마지막 "켜질 때까지 기다리기"가 실패하는 게 정상이다 (`'url' attribute is not specified`).
+
+설정이 끝나면 서버의 설정 파일을 채운다. `JWT_SECRET` 은 서버에서 `openssl rand -base64 48` 로 만들고,
+DB·카카오·T맵·행안부·Google 값은 내 PC `.env` 와 같다 (`FRONTEND_ORIGIN`·`DEV_LOGIN` 은 운영값 그대로).
+nano 를 열어 둔 채 다른 곳에서 파일을 바꾸면 저장이 안 되니, 한 번에 하나만 고친다.
 
 ```bash
 ssh -i ~/.ssh/oracle.key ubuntu@<공개IP>
@@ -56,7 +64,8 @@ bash deploy/deploy.sh ubuntu@<공개IP> ~/.ssh/oracle.key
 ## 5. 주소 등록 (백엔드 주소가 생긴 뒤)
 
 - Vercel 환경 변수: `NEXT_PUBLIC_API_BASE_URL=https://<이름>.duckdns.org`, `NEXT_PUBLIC_USE_MOCK=false`, `NEXT_PUBLIC_GOOGLE_CLIENT_ID` → Redeploy
-- 구글 OAuth 클라이언트: 승인된 JavaScript 원본에 `https://gilchingu.vercel.app`
+- 구글 OAuth 클라이언트: 승인된 JavaScript 원본에 `https://gilchingu.vercel.app` (로컬 개발은 `http://localhost:3000`)
+- 구글 동의 화면 게시: **Google 인증 플랫폼 → 브랜딩**에 홈페이지 `https://gilchingu.vercel.app`, 개인정보처리방침 `…/terms/privacy`, 서비스 약관 `…/terms/service` 를 넣어야 **대상 → 앱 게시** 버튼이 켜진다. 로고는 올리지 않는다(올리면 Google 심사)
 - 행안부: 운영용 승인키 신청 (시스템 URL: 백엔드 주소)
 - TiDB: 접속 허용(IP Access List)을 쓰고 있다면 Oracle 공개 IP 추가
 

@@ -4,6 +4,16 @@
 
 - 프론트엔드 저장소: [gilchingu-frontend](https://github.com/anthonyko0627/gilchingu-frontend)
 
+## 운영 중인 주소 (2026-12-07)
+
+| 구분 | 주소 | 어디서 |
+|---|---|---|
+| 화면 | https://gilchingu.vercel.app | Vercel (Hobby, 무료) |
+| 백엔드 | https://gilchingu.duckdns.org | Oracle Cloud 무료 서버 (도쿄, `VM.Standard.E2.1.Micro`, Ubuntu 22.04) + Caddy(HTTPS 자동) + DuckDNS(무료 주소) |
+| DB | TiDB Cloud Starter (도쿄) | 무료, 지출 한도 $0 |
+
+비상업용(광고·유료 기능 없음)으로 운영해요. 서버 설정·배포 방법은 [`deploy/README.md`](deploy/README.md).
+
 | 역할 | 사용하는 것 |
 |---|---|
 | 서버 | Spring Boot 3 (Java 17), Spring Data JPA, Spring Security |
@@ -100,6 +110,8 @@ IntelliJ에서는 이 폴더를 열고 `GilchinguApplication`을 실행해도 �
 
 ### 배포할 때 꼭 확인
 
+실제 배포 순서는 [`deploy/README.md`](deploy/README.md) 에 있어요.
+
 - **카카오 검색 결과는 DB 에 저장하면 안 돼요** (카카오 운영정책: 장소 ID·URL 만 저장 가능). 저장 장소·저장 경로·최근 경로는 행안부 도로명주소·출입구 좌표·건물명으로 바꿔 저장해요. 그래서 운영에는 `JUSO_*` 키가 꼭 있어야 해요. 행안부에서 못 찾은 곳은 이름·주소 없이 좌표만 남겨요.
 - **공개DEM 파일을 서버에 넣어요.** `data/` 는 git 에 없어요. `OPEN_METEO_FALLBACK` 은 끈 채로 둬요.
 - **출처 표시**: 화면 아래와 지도 위에 TMAP·카카오·행정안전부·국토지리정보원·© OpenStreetMap 기여자(ODbL)를 표시해요.
@@ -174,12 +186,28 @@ IntelliJ에서는 이 폴더를 열고 `GilchinguApplication`을 실행해도 �
 - 새 테이블 `verified_slope`: 실측·제보로 확인한 경사. 경로 구간의 `estimated: false` 근거예요.
 - 경사 5단계 수치(`db/seed.sql`)는 디자인 시안 기준 초안이에요. 팀에서 확정하면 이 파일만 바꾸면 돼요.
 
-## 남은 일
+## 진행 상황 (2026-12-07)
 
-- [ ] 실제 키(T맵·카카오·구글·행안부)를 넣고 실제 응답 확인
-- [ ] 안양시 공공데이터(계단·엘리베이터 등)를 CSV로 정리해서 넣기
-- [x] 지원 지역을 사각형 대신 안양시 실제 경계로 판단
-- [x] 회원 탈퇴 (`DELETE /api/me`)
-- [ ] 배포: 서버 올릴 곳, 제보 사진 저장소(지금은 서버 폴더)
+**끝난 것**
+- [x] 길 찾기·장소 검색·로그인·저장·제보·관리자 API, 회원 탈퇴
+- [x] 경사: 공개DEM 고도, 교량·터널·육교 구간 보정, 확인된 경사
+- [x] 지원 지역을 안양시 실제 행정 경계로 판단
+- [x] OpenStreetMap 계단·엘리베이터·턱 가져오기 (관리자 버튼, Overpass 서버 3곳 차례로)
+- [x] 운영 정책 맞추기: 카카오 검색 결과 DB 저장 안 함, Open-Meteo 끔, 출처 표시
+- [x] 실제 키로 확인: T맵 경로, 카카오 검색 (운영 서버에서)
+- [x] 배포: Oracle 무료 서버 + HTTPS, Vercel 연결, Google 동의 화면 프로덕션 게시
+
+**남은 일**
+- [ ] 운영 사이트에서 실제 Google 로그인 → 가입 → 관리자 메뉴 확인
+- [ ] 행안부 키로 저장 흐름 확인 (장소 저장 → 도로명주소·건물명·출입구 좌표로 바뀌는지). 좌표제공 API 키(`JUSO_COORD_KEY`) 받으면 서버 `/etc/gilchingu/env` 에 넣기, 운영용 승인키로 바꾸기
+- [ ] 정식 개인정보처리방침 페이지 (지금 Google 동의 화면에는 가입 동의 문구 `/terms/privacy` 를 연결함)
+- [ ] 출발지·도착지가 거의 같을 때 "너무 가까워요" 안내 (지금은 "경로를 찾지 못했어요")
+- [ ] 육교 데이터 (전국육교정보표준데이터), 안양시 공공데이터 CSV 넣기
+- [ ] 비산동 등 언덕 많은 곳에서 최단 경로 경사 점검, "이름 없는 엘리베이터" 이름 보강
+- [ ] 모바일 화면 점검
+- [ ] 사용량 확인: 카카오 쿼터, T맵 하루 1,000건, T맵 상업 이용 조건
+- [ ] 제보 사진 저장소 (지금은 서버 폴더 `/opt/gilchingu/uploads`, 백업 없음)
+- [ ] 무료 Ampere(A1) 자리가 나면 더 큰 서버로 옮기기 (지금 1GB, 켜지는 데 약 50초)
+- [ ] 나중에: 자체 도메인
 
 자세한 내용은 [`docs/mvp-work-log.md`](docs/mvp-work-log.md)에 있어요.
