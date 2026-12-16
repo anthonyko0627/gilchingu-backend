@@ -122,6 +122,16 @@ class ApiFlowTest {
     }
 
     @Test
+    void 가입할_때_알림을_거부하면_처음부터_꺼진_채로_만든다() throws Exception {
+        JsonNode res = body(mvc.perform(post("/api/auth/google").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"idToken\":\"user-token\",\"agreeTerms\":true,\"notify\":false}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.member.settings.notify").value(false)));
+        mvc.perform(auth(get("/api/me"), res.get("accessToken").asText()))
+                .andExpect(jsonPath("$.settings.notify").value(false));
+    }
+
+    @Test
     void 토큰이_없거나_틀리면_401() throws Exception {
         mvc.perform(get("/api/me")).andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("LOGIN_REQUIRED"));
