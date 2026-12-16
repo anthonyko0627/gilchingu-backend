@@ -59,13 +59,13 @@ public class Member {
     }
 
     /** 첫 로그인 때 약관에 동의하면 만든다. */
-    public static Member join(String googleSub, String name, String email, boolean admin) {
+    public static Member join(String googleSub, String name, String email, boolean admin, boolean notify) {
         Member m = new Member();
         m.googleSub = googleSub;
         m.name = truncate(name == null || name.isBlank() ? email : name, 50);
         m.email = email;
         m.role = admin ? ROLE_ADMIN : ROLE_MEMBER;
-        m.notify = true;
+        m.notify = notify;
         m.fontSize = FontSize.NORMAL.name();
         m.termsAgreedAt = LocalDateTime.now();
         return m;
