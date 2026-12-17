@@ -82,6 +82,8 @@ IntelliJ에서는 이 폴더를 열고 `GilchinguApplication`을 실행해도 �
 
 화면에는 출처 "고도 데이터: 국토지리정보원"을 표시해요.
 
+1:5,000 지도로 만든 10m 격자(`.asc`)도 같은 폴더에 넣으면 읽어요. 안양시 안은 촘촘한 격자를, 밖은 90m를 써요. 만드는 법과 **서버에 올리기 전에 확인할 것**은 `docs/elevation-precision-plan.md`를 봐요.
+
 ### 지원 지역 경계
 
 안양시 실제 행정 경계(`src/main/resources/geo/anyang-boundary.geojson`, © OpenStreetMap 기여자, ODbL)로 경로·제보·장소 검색·장벽 가져오기의 지역을 판단해요. 경계 바깥 50m(`gilchingu.service-area.edge-margin-m`)까지는 안으로 봐요. 파일을 못 읽으면 `application.yml`의 사각형으로 판단해요.

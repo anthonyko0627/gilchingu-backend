@@ -7,6 +7,7 @@
 # 처음 한 번은 --setup 을 붙이면 설정 파일도 올리고 setup-server.sh 를 실행한다.
 #   bash deploy/deploy.sh ubuntu@123.45.67.89 ~/.ssh/oracle.key --setup gilchingu
 # 공개DEM 도 같이 올리려면 --dem (data/dem/*.img)
+#   1:5,000 지도로 만든 .asc 는 일부러 올리지 않는다 (국외 반출 확인 전. docs/elevation-precision-plan.md)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

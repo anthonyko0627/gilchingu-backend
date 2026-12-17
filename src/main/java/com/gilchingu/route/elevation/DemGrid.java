@@ -1,18 +1,24 @@
 package com.gilchingu.route.elevation;
 
+import java.io.BufferedReader;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.StringTokenizer;
 
 /**
  * 국토지리정보원 공개DEM 한 장(격자 고도). 좌표는 UTM-K(EPSG:5179) 미터.
  * 격자 사이의 고도는 둘레 4칸으로 쌍선형 보간한다.
  *
- * 파일은 ERDAS Imagine(.img, HFA) 형식이다. 공개DEM 이 쓰는 모양만 읽는다:
- * 밴드 1개, 32비트 실수(f32), 압축 없음.
+ * 두 가지 파일을 읽는다.
+ * - ERDAS Imagine(.img, HFA): 공개DEM 이 쓰는 모양만 (밴드 1개, 32비트 실수, 압축 없음)
+ * - ESRI ASCII 격자(.asc): 1:5,000 지도로 직접 만든 격자 (src/tools 의 Map5000)
  */
 public final class DemGrid {
 
@@ -83,9 +89,13 @@ public final class DemGrid {
         return Float.isNaN(v) || v < NO_DATA_BELOW;
     }
 
-    // ---------- .img(HFA) 읽기 ----------
+    // ---------- 파일 읽기 ----------
 
     public static DemGrid read(Path file) throws IOException {
+        return file.getFileName().toString().toLowerCase().endsWith(".asc") ? readAsc(file) : readImg(file);
+    }
+
+    private static DemGrid readImg(Path file) throws IOException {
         ByteBuffer b = ByteBuffer.wrap(Files.readAllBytes(file)).order(ByteOrder.LITTLE_ENDIAN);
         if (!"EHFA_HEADER_TAG".equals(cstr(b, 0, 16))) {
             throw new IOException(file + ": ERDAS Imagine(.img) 파일이 아니에요.");
@@ -157,6 +167,39 @@ public final class DemGrid {
             }
         }
         return new DemGrid(file.getFileName().toString(), width, height, originX, originY, cellX, values);
+    }
+
+    /** 머리글(ncols, nrows, xllcenter, yllcenter, cellsize, nodata_value) 뒤에 위 → 아래 순서로 값이 온다 */
+    private static DemGrid readAsc(Path file) throws IOException {
+        try (BufferedReader in = Files.newBufferedReader(file, StandardCharsets.ISO_8859_1)) {
+            Map<String, Double> head = new HashMap<>();
+            for (String key : List.of("ncols", "nrows", "xllcenter", "yllcenter", "cellsize", "nodata_value")) {
+                String[] kv = String.valueOf(in.readLine()).trim().split("\\s+");
+                if (kv.length != 2 || !kv[0].equalsIgnoreCase(key)) {
+                    throw new IOException(file + ": 머리글에 " + key + " 가 있어야 해요.");
+                }
+                head.put(key, Double.parseDouble(kv[1]));
+            }
+            int width = head.get("ncols").intValue();
+            int height = head.get("nrows").intValue();
+            double noData = head.get("nodata_value");
+            float[] values = new float[Math.multiplyExact(width, height)];
+            for (int r = 0; r < height; r++) {
+                StringTokenizer row = new StringTokenizer(String.valueOf(in.readLine()));
+                if (row.countTokens() != width) {
+                    throw new IOException(file + ": " + (r + 1) + "번째 줄의 칸 수가 맞지 않아요.");
+                }
+                for (int c = 0; c < width; c++) {
+                    double v = Double.parseDouble(row.nextToken());
+                    values[r * width + c] = v == noData ? Float.NaN : (float) v;
+                }
+            }
+            double cell = head.get("cellsize");
+            return new DemGrid(file.getFileName().toString(), width, height, head.get("xllcenter"),
+                    head.get("yllcenter") + (height - 1) * cell, cell, values);
+        } catch (NumberFormatException e) {
+            throw new IOException(file + ": 숫자가 아닌 값이 있어요.", e);
+        }
     }
 
     /** 노드 트리에서 type 이 같은 첫 노드의 데이터 위치. 없으면 -1 */
