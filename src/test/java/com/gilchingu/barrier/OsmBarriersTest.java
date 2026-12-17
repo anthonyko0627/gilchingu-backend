@@ -81,6 +81,39 @@ class OsmBarriersTest {
     }
 
     @Test
+    void 이름_없는_계단은_주변_시설의_실제_모양까지_거리로_이름을_붙인다() throws Exception {
+        var json = new ObjectMapper().readTree("""
+                {"elements":[
+                {"type":"way","id":1,"geometry":[{"lat":37.4000,"lon":126.9},{"lat":37.4000,"lon":126.9}],"tags":{"highway":"steps"}},
+                {"type":"way","id":2,"geometry":[{"lat":37.4100,"lon":126.9},{"lat":37.4100,"lon":126.9}],"tags":{"highway":"steps"}},
+                {"type":"way","id":3,"geometry":[{"lat":37.4200,"lon":126.9},{"lat":37.4200,"lon":126.9}],"tags":{"highway":"steps"}},
+                {"type":"way","id":4,"geometry":[{"lat":37.4300,"lon":126.9},{"lat":37.4300,"lon":126.9}],"tags":{"highway":"steps"}},
+                {"type":"way","id":5,"geometry":[{"lat":37.4400,"lon":126.9},{"lat":37.4400,"lon":126.9}],"tags":{"highway":"steps"}},
+                {"type":"way","id":6,"geometry":[{"lat":37.4600,"lon":126.9},{"lat":37.4600,"lon":126.9}],"tags":{"highway":"steps"}},
+                {"type":"way","id":7,"geometry":[{"lat":37.4600,"lon":126.9},{"lat":37.4600,"lon":126.9}],"tags":{"highway":"steps","name":"역 앞 계단"}},
+                {"type":"way","id":8,"geometry":[{"lat":37.5000,"lon":126.9},{"lat":37.5000,"lon":126.9}],"tags":{"highway":"steps"}},
+                {"type":"relation","id":20,"tags":{"leisure":"park","name":"자유공원"},"members":[
+                  {"type":"way","geometry":[{"lat":37.4090,"lon":126.89},{"lat":37.4090,"lon":126.95},{"lat":37.4190,"lon":126.95}]},
+                  {"type":"way","geometry":[{"lat":37.4190,"lon":126.95},{"lat":37.4190,"lon":126.89},{"lat":37.4090,"lon":126.89}]}]},
+                {"type":"way","id":21,"geometry":[{"lat":37.4101,"lon":126.9},{"lat":37.4102,"lon":126.9}],"tags":{"building":"yes","name":"906동"}},
+                {"type":"way","id":22,"tags":{"amenity":"college","name":"대림대학교"},
+                  "geometry":[{"lat":37.4195,"lon":126.89},{"lat":37.4195,"lon":126.91},{"lat":37.4205,"lon":126.91},{"lat":37.4205,"lon":126.89},{"lat":37.4195,"lon":126.89}]},
+                {"type":"way","id":23,"geometry":[{"lat":37.4201,"lon":126.9},{"lat":37.4202,"lon":126.9}],"tags":{"building":"yes","name":"홍지관"}},
+                {"type":"node","id":24,"lat":37.4304,"lon":126.9,"tags":{"highway":"bus_stop","name":"농수산물시장"}},
+                {"type":"way","id":25,"geometry":[{"lat":37.4301,"lon":126.9},{"lat":37.4302,"lon":126.9}],"tags":{"highway":"residential","name":"명학로"}},
+                {"type":"way","id":26,"geometry":[{"lat":37.4401,"lon":126.9},{"lat":37.4402,"lon":126.9}],"tags":{"highway":"cycleway","name":"안양천 자전거길"}},
+                {"type":"way","id":27,"geometry":[{"lat":37.4403,"lon":126.89},{"lat":37.4403,"lon":126.91}],"tags":{"highway":"residential","name":"관양로"}},
+                {"type":"node","id":28,"lat":37.4680,"lon":126.9,"tags":{"natural":"peak","name":"관악산"}}
+                ]}""");
+        List<Footbridge> footbridges = List.of(
+                new Footbridge("진흥 육교", Footbridge.Access.ELEVATOR, new com.gilchingu.route.LatLng(37.4003, 126.9)));
+        List<String> names = StairNames.fill(OsmBarriers.parse(json), json, footbridges).stream()
+                .map(OsmBarriers.Item::placeName).toList();
+        assertEquals(List.of("진흥 육교 근처 계단", "자유공원 계단", "대림대학교 홍지관 근처 계단", "농수산물시장 정류장 근처 계단",
+                "관양로 근처 계단", "관악산 산길 계단", "역 앞 계단", "이름 없는 계단"), names);
+    }
+
+    @Test
     void 안양_육교_파일을_읽는다() {
         List<Footbridge> all = new Footbridges().all();
         assertEquals(27, all.size());

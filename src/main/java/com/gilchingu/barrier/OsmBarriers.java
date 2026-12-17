@@ -76,7 +76,7 @@ public final class OsmBarriers {
             String name = blankToNull(tags.path("name").asText(""));
 
             if ("steps".equals(highway)) {
-                items.add(new Item(osmId, BarrierType.STAIRS, name == null ? "이름 없는 계단" : name, lat, lng, stairsDetail(tags, osmId), true, line));
+                items.add(new Item(osmId, BarrierType.STAIRS, name == null ? StairNames.UNNAMED : name, lat, lng, stairsDetail(tags, osmId), true, line));
             } else if ("elevator".equals(highway)) {
                 items.add(new Item(osmId, BarrierType.ELEVATOR, elevatorName(name, tags), lat, lng, elevatorDetail(tags, osmId),
                         elevatorAvailable(tags)));
@@ -96,7 +96,7 @@ public final class OsmBarriers {
         return operator == null ? UNNAMED_ELEVATOR : blankToNull(operator + " 엘리베이터");
     }
 
-    private static List<LatLng> geometry(JsonNode nodes) {
+    static List<LatLng> geometry(JsonNode nodes) {
         List<LatLng> points = new ArrayList<>();
         for (JsonNode n : nodes) {
             if (n.has("lat") && n.has("lon")) {

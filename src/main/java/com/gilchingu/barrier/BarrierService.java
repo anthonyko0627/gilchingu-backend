@@ -3,6 +3,7 @@ package com.gilchingu.barrier;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.Function;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -116,19 +117,21 @@ public class BarrierService {
                         overpass.query(OsmBarriers.query(box[0], box[1], box[2], box[3]))).stream()
                 .filter(i -> region.contains(i.lat(), i.lng()))
                 .toList();
-        return ElevatorNames.fill(items, landmarks(items), footbridges.all());
+        items = ElevatorNames.fill(items,
+                landmarks(items.stream().filter(ElevatorNames::unnamed).toList(), ElevatorNames::query), footbridges.all());
+        return StairNames.fill(items,
+                landmarks(items.stream().filter(StairNames::unnamed).toList(), StairNames::query), footbridges.all());
     }
 
-    /** 이름 없는 엘리베이터 주변 시설. 이름은 없어도 되는 정보라, 못 받으면 장벽만이라도 넣는다 */
-    private JsonNode landmarks(List<OsmBarriers.Item> items) {
-        List<OsmBarriers.Item> unnamed = items.stream().filter(ElevatorNames::unnamed).toList();
+    /** 이름 없는 장벽 주변 시설. 이름은 없어도 되는 정보라, 못 받으면 장벽만이라도 넣는다 */
+    private JsonNode landmarks(List<OsmBarriers.Item> unnamed, Function<List<OsmBarriers.Item>, String> query) {
         if (unnamed.isEmpty()) {
             return MissingNode.getInstance();
         }
         try {
-            return overpass.query(ElevatorNames.query(unnamed));
+            return overpass.query(query.apply(unnamed));
         } catch (ApiException e) {
-            log.warn("엘리베이터 주변 시설을 받지 못해 육교 이름만 붙여요.");
+            log.warn("이름 없는 {} {}곳의 주변 시설을 받지 못해 육교 이름만 붙여요.", unnamed.get(0).type(), unnamed.size());
             return MissingNode.getInstance();
         }
     }
