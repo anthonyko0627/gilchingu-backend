@@ -62,6 +62,11 @@ final class StairNames {
         }
     }
 
+    /** "한남정맥" 같은 산줄기 이름은 수십 km 라 어디인지 알 수 없어서, 이름이 없는 것으로 본다 */
+    static String nameOrUnnamed(String osmName) {
+        return osmName == null || osmName.endsWith("정맥") ? UNNAMED : osmName;
+    }
+
     static boolean unnamed(OsmBarriers.Item i) {
         return i.type() == BarrierType.STAIRS && UNNAMED.equals(i.placeName());
     }
@@ -140,8 +145,8 @@ final class StairNames {
         for (JsonNode e : json.path("elements")) {
             JsonNode tags = e.path("tags");
             String name = tags.path("name").asText("").trim();
-            // "105", "906동", "A동", "수위실", "쉼터" 는 이름만 봐서는 어디인지 모른다
-            if (name.isEmpty() || name.matches("\\d+동?|.동|수위실|경비실|강당|본관|별관|쉼터")) {
+            // "105", "906동", "A동", "수위실", "쉼터" 와 산 전체인 "수리산도립공원" 은 이름만 봐서는 어디인지 모른다
+            if (name.isEmpty() || name.matches("\\d+동?|.동|수위실|경비실|강당|본관|별관|쉼터|.+[국도]립공원")) {
                 continue;
             }
             Kind kind = kind(tags, name);
