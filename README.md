@@ -21,7 +21,7 @@
 | 로그인 | Google 로그인 (구글 ID 토큰 확인 → 우리 서버 토큰(JWT) 발급) |
 | 장소 검색 | 카카오 로컬 API (실시간 호출, 저장하지 않음) |
 | 도보 경로 | T맵 보행자 경로 API |
-| 경사 계산 | 국토지리정보원 공개DEM(서버에 둔 파일)으로 경로 위 25m마다 고도를 재서 계산 + 실측·제보로 확인된 경사 |
+| 경사 계산 | 국토지리정보원 공개DEM(서버에 둔 파일)으로 경로 위 25m마다 고도를 재고 앞뒤 90m 평균으로 계산 + 실측·제보로 확인된 경사 |
 | 저장용 주소·좌표 | 행정안전부 도로명주소 검색 API + 좌표제공 API (UTM-K → WGS84 변환) |
 
 ## 폴더 구조
@@ -173,6 +173,8 @@ OpenStreetMap 에 없는 육교 엘리베이터 6곳은 `db/anyang-footbridge-el
 - 조건에 맞는 길이 하나도 없으면 오류가 아니라 `noMatchingRoute: true`예요.
 - `routes[].stairsCount`, `curbCount`, `barriers`(경로 위 장벽), `warnings`(예: "단차(턱) 1곳 포함")를 보내요.
 - `sections[].estimated`가 `false`면 실측·제보로 확인된 경사가 들어간 구간이에요.
+- `sections[].level`은 앞뒤 90m 평균 경사로 정해요(`gilchingu.elevation.slope-window-m`). 고도 자료가 90m 격자라, 더 짧게 재면 언덕 옆 평지가 급경사로 나와요.
+- `sections[].caution`이 `true`면 평균은 내 조건에 맞지만 25m로 재면 조건보다 가파른 구간이에요. 화면에서 "짧은 급경사가 있을 수 있어요"로 알려요.
 
 | code | 뜻 |
 |---|---|

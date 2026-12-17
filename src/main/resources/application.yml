@@ -55,6 +55,8 @@ gilchingu:
   elevation:
     # 경사를 계산할 때 경로 위 고도를 재는 간격(m)
     sample-interval-m: 25
+    # 경사 단계를 정할 때 평균 내는 길이(m). 고도 자료의 격자(90m)보다 짧으면 옆 언덕 높이가 섞인 평지가 급경사로 나온다
+    slope-window-m: 90
     # 국토지리정보원 공개DEM(.img) 을 둔 폴더. 이 안의 .img 를 모두 읽는다 (git 에 올리지 않음. 배포 서버에 따로 넣어야 함)
     dem-dir: ${DEM_DIR:data/dem}
     # 공개DEM 이 없는 곳을 Open-Meteo 로 채울지. Open-Meteo 무료는 비상업용만 허용이라 기본은 끔 (개발 중 DEM 이 없을 때만 true)
