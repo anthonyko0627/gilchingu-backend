@@ -259,6 +259,19 @@ class ApiFlowTest {
                 .andExpect(jsonPath("$[0].origin.name").value("최신"));
     }
 
+    // ---------- 경로 검색 ----------
+
+    @Test
+    void 출발지와_도착지가_20m_안이면_T맵을_부르지_않고_TOO_CLOSE() throws Exception {
+        mvc.perform(post("/api/routes").contentType(MediaType.APPLICATION_JSON).content(routeRequestTo(START.lat() + 15 * M)))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("TOO_CLOSE"));
+        org.mockito.Mockito.verifyNoInteractions(tmap);
+
+        mvc.perform(post("/api/routes").contentType(MediaType.APPLICATION_JSON).content(routeRequestTo(START.lat() + 25 * M)))
+                .andExpect(status().isOk());
+    }
+
     // ---------- 제보 · 관리자 ----------
 
     @Test
@@ -539,6 +552,11 @@ class ApiFlowTest {
         return "{\"origin\":{\"name\":\"출발\",\"lat\":" + START.lat() + ",\"lng\":" + START.lng() + "},"
                 + "\"destination\":{\"name\":\"도착\",\"lat\":" + END.lat() + ",\"lng\":" + END.lng() + "}"
                 + (condition == null ? "" : ",\"condition\":" + condition) + "}";
+    }
+
+    private String routeRequestTo(double destinationLat) {
+        return "{\"origin\":{\"name\":\"출발\",\"lat\":" + START.lat() + ",\"lng\":" + START.lng() + "},"
+                + "\"destination\":{\"name\":\"도착\",\"lat\":" + destinationLat + ",\"lng\":" + START.lng() + "}}";
     }
 
     private static MockHttpServletRequestBuilder auth(MockHttpServletRequestBuilder builder, String token) {

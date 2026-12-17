@@ -173,6 +173,7 @@ IntelliJ에서는 이 폴더를 열고 `GilchinguApplication`을 실행해도 �
 | code | 뜻 |
 |---|---|
 | `OUT_OF_SERVICE_AREA` | 안양시 밖 (실제 행정 경계 기준, 경계 바깥 50m까지는 안으로 봐요) |
+| `TOO_CLOSE` | 출발지와 도착지가 직선 20m 안 (T맵을 부르지 않음) |
 | `ROUTE_NOT_FOUND` | 갈 수 있는 길이 없음 |
 | `LOGIN_REQUIRED` / `FORBIDDEN` | 로그인 필요 / 권한 없음 |
 | `TMAP_KEY_MISSING`, `KAKAO_KEY_MISSING`, `GOOGLE_CLIENT_ID_MISSING` | 키를 아직 안 넣음 |

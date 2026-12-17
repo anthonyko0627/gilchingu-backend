@@ -38,6 +38,11 @@ public class RouteService {
 
     /** 경로 주변 장벽·확인된 경사를 DB에서 꺼낼 때 경로 사각형을 넓히는 여유(m) */
     private static final double LOOKUP_MARGIN_M = 60;
+    /**
+     * 직선거리가 이보다 가까우면 길을 찾지 않는다(m).
+     * T맵은 몇 m 안이면 거절하고, 10~20m 면 건물을 빙 도는 170m 짜리 길을 준다.
+     */
+    private static final double TOO_CLOSE_M = 20;
 
     private final GilchinguProperties properties;
     private final TmapPedestrianClient tmapClient;
@@ -71,6 +76,10 @@ public class RouteService {
         if (!region.contains(origin) || !region.contains(destination)) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "OUT_OF_SERVICE_AREA",
                     "지금은 경기도 안양시 안에서만 길을 찾을 수 있어요.");
+        }
+        if (GeoUtils.distanceM(origin, destination) < TOO_CLOSE_M) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "TOO_CLOSE",
+                    "출발지와 도착지가 너무 가까워요. 바로 근처예요.");
         }
 
         RouteRequest.Condition condition = resolveCondition(request, memberId);
