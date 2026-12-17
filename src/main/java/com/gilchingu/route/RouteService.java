@@ -10,6 +10,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 import com.gilchingu.barrier.BarrierService;
+import com.gilchingu.barrier.Footbridges;
 import com.gilchingu.common.ApiException;
 import com.gilchingu.config.GilchinguProperties;
 import com.gilchingu.member.ConditionDto;
@@ -52,11 +53,14 @@ public class RouteService {
     private final VerifiedSlopeRepository verifiedSlopeRepository;
     private final MemberService memberService;
     private final com.gilchingu.area.ServiceRegion region;
+    private final Footbridges footbridges;
 
     public RouteService(GilchinguProperties properties, TmapPedestrianClient tmapClient,
                         ElevationService elevationClient, SlopeClassifier slopeClassifier,
                         BarrierService barrierService, VerifiedSlopeRepository verifiedSlopeRepository,
-                        MemberService memberService, com.gilchingu.area.ServiceRegion region) {
+                        MemberService memberService, com.gilchingu.area.ServiceRegion region,
+                        Footbridges footbridges) {
+        this.footbridges = footbridges;
         this.region = region;
         this.properties = properties;
         this.tmapClient = tmapClient;
@@ -151,7 +155,7 @@ public class RouteService {
         RouteBarrierAnalyzer.Result found = RouteBarrierAnalyzer.analyze(r, barriers,
                 new RouteBarrierAnalyzer.Condition(c.avoidStairsOrDefault(), c.avoidCurbOrDefault(),
                         c.preferElevatorOrDefault()),
-                barrierConfig.nearRouteM(), barrierConfig.elevatorSearchM());
+                barrierConfig.nearRouteM(), barrierConfig.elevatorSearchM(), footbridges.all());
 
         List<String> warnings = new ArrayList<>();
         boolean slopeOk = slope.maxLevel() <= c.maxSlopeLevelOrDefault();

@@ -59,6 +59,37 @@ class OsmBarriersTest {
     }
 
     @Test
+    void 이름_없는_엘리베이터는_육교_역_주변_시설로_이름을_붙인다() throws Exception {
+        var json = new ObjectMapper().readTree("""
+                {"elements":[
+                {"type":"node","id":1,"lat":37.4000,"lon":126.9,"tags":{"highway":"elevator"}},
+                {"type":"node","id":2,"lat":37.4100,"lon":126.9,"tags":{"highway":"elevator"}},
+                {"type":"node","id":3,"lat":37.4200,"lon":126.9,"tags":{"highway":"elevator"}},
+                {"type":"node","id":4,"lat":37.4300,"lon":126.9,"tags":{"highway":"elevator","operator":"일번가지하쇼핑몰"}},
+                {"type":"node","id":5,"lat":37.4400,"lon":126.9,"tags":{"highway":"elevator"}},
+                {"type":"node","id":6,"lat":37.4110,"lon":126.9,"tags":{"railway":"station","name":"석수"}},
+                {"type":"node","id":7,"lat":37.4101,"lon":126.9,"tags":{"highway":"bus_stop","name":"정류장"}},
+                {"type":"way","id":8,"center":{"lat":37.4201,"lon":126.9},"tags":{"building":"yes","name":"906동"}},
+                {"type":"way","id":9,"center":{"lat":37.4205,"lon":126.9},"tags":{"building":"yes","name":"봉성빌딩"}},
+                {"type":"node","id":1,"lat":37.4000,"lon":126.9,"tags":{"highway":"elevator"}}
+                ]}""");
+        List<Footbridge> footbridges = List.of(
+                new Footbridge("진흥 육교", Footbridge.Access.ELEVATOR, new com.gilchingu.route.LatLng(37.4003, 126.9)));
+        List<String> names = ElevatorNames.fill(OsmBarriers.parse(json), json, footbridges).stream()
+                .map(OsmBarriers.Item::placeName).toList();
+        assertEquals(List.of("진흥 육교 엘리베이터", "석수역 근처 엘리베이터", "봉성빌딩 근처 엘리베이터",
+                "일번가지하쇼핑몰 엘리베이터", "이름 없는 엘리베이터"), names);
+    }
+
+    @Test
+    void 안양_육교_파일을_읽는다() {
+        List<Footbridge> all = new Footbridges().all();
+        assertEquals(27, all.size());
+        assertEquals(3, all.stream().filter(f -> f.access() == Footbridge.Access.NONE).count());
+        assertTrue(all.stream().allMatch(f -> f.name().endsWith("육교")));
+    }
+
+    @Test
     void 좌표가_없는_요소는_건너뛴다() throws Exception {
         assertEquals(0, parse("{\"type\":\"way\",\"id\":1,\"tags\":{\"highway\":\"steps\"}}").size());
     }

@@ -1,8 +1,10 @@
 package com.gilchingu.barrier;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.gilchingu.route.GeoUtils;
@@ -20,10 +22,12 @@ import com.gilchingu.route.LatLng;
  */
 public final class OsmBarriers {
 
+    static final String UNNAMED_ELEVATOR = "이름 없는 엘리베이터";
+
     private OsmBarriers() {
     }
 
-    /** 안양 사각형 범위의 Overpass 질의 */
+    /** 안양 사각형 범위의 Overpass 질의. 뒤쪽은 엘리베이터 이름을 붙일 주변 시설 ({@link ElevatorNames}) */
     public static String query(double minLat, double minLng, double maxLat, double maxLng) {
         String box = String.format(Locale.ROOT, "(%.5f,%.5f,%.5f,%.5f)", minLat, minLng, maxLat, maxLng);
         return "[out:json][timeout:60];("
@@ -32,7 +36,14 @@ public final class OsmBarriers {
                 + "way[\"highway\"=\"elevator\"]" + box + ";"
                 + "node[\"kerb\"]" + box + ";"
                 + "node[\"barrier\"=\"kerb\"]" + box + ";"
-                + ");out tags geom;";
+                + ");out tags geom;"
+                + "(node[\"highway\"=\"elevator\"]" + box + ";way[\"highway\"=\"elevator\"]" + box + ";)->.e;("
+                + "node[\"railway\"=\"station\"][\"name\"](around.e:150);"
+                + "node[\"highway\"=\"bus_stop\"][\"name\"](around.e:100);"
+                + "nwr[\"building\"][\"name\"](around.e:100);"
+                + "nwr[\"amenity\"=\"townhall\"][\"name\"](around.e:100);"
+                + "way[\"bridge\"][\"name\"](around.e:100);"
+                + ");out tags center;";
     }
 
     /** line: 선이면 {시작 위도, 시작 경도, 끝 위도, 끝 경도}, 점이면 null */
@@ -46,6 +57,7 @@ public final class OsmBarriers {
 
     public static List<Item> parse(JsonNode json) {
         List<Item> items = new ArrayList<>();
+        Set<String> seen = new HashSet<>(); // 주변 시설로 한 번 더 나온 것은 건너뛴다
         for (JsonNode e : json.path("elements")) {
             JsonNode tags = e.path("tags");
             double lat;
@@ -69,6 +81,9 @@ public final class OsmBarriers {
                 continue;
             }
             String osmId = e.path("type").asText() + "/" + e.path("id").asText();
+            if (!seen.add(osmId)) {
+                continue;
+            }
             String highway = tags.path("highway").asText("");
             // OSM 에는 이름 없는 계단·엘리베이터가 많다 → 화면에 "null" 이 나오지 않게 기본 이름을 붙인다
             String name = blankToNull(tags.path("name").asText(""));
@@ -76,7 +91,7 @@ public final class OsmBarriers {
             if ("steps".equals(highway)) {
                 items.add(new Item(osmId, BarrierType.STAIRS, name == null ? "이름 없는 계단" : name, lat, lng, stairsDetail(tags, osmId), true, line));
             } else if ("elevator".equals(highway)) {
-                items.add(new Item(osmId, BarrierType.ELEVATOR, name == null ? "이름 없는 엘리베이터" : name, lat, lng, elevatorDetail(tags, osmId),
+                items.add(new Item(osmId, BarrierType.ELEVATOR, elevatorName(name, tags), lat, lng, elevatorDetail(tags, osmId),
                         elevatorAvailable(tags)));
             } else if (isRaisedKerb(tags)) {
                 items.add(new Item(osmId, BarrierType.CURB, name == null ? "이름 없는 턱" : name, lat, lng,
@@ -84,6 +99,14 @@ public final class OsmBarriers {
             }
         }
         return items;
+    }
+
+    private static String elevatorName(String name, JsonNode tags) {
+        if (name != null) {
+            return name;
+        }
+        String operator = blankToNull(tags.path("operator").asText(""));
+        return operator == null ? UNNAMED_ELEVATOR : blankToNull(operator + " 엘리베이터");
     }
 
     private static List<LatLng> geometry(JsonNode nodes) {
