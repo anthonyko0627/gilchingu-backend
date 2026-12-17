@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -21,6 +22,7 @@ import com.gilchingu.route.LatLng;
 /**
  * 경로 위 지점들의 고도.
  * 1) 국토지리정보원 공개DEM(서버에 둔 .img 파일) 범위 안이면 그 값을 쓴다. 외부 호출 없음.
+ *    격자가 여러 개면 촘촘한 것부터 본다 (예: 안양시 안은 10m, 밖은 90m).
  * 2) 범위 밖인 점만 Open-Meteo 로 묻는다.
  *
  * 공개DEM 은 90m 격자지만 고도가 실수(소수점)라서, 1m 단위로 끊기는 Open-Meteo 처럼
@@ -38,7 +40,7 @@ public class ElevationService {
     @Autowired
     public ElevationService(GilchinguProperties properties, OpenMeteoElevationClient openMeteo) {
         this.openMeteo = openMeteo;
-        this.grids = load(properties.elevation() == null ? null : properties.elevation().demDir());
+        this.grids = finestFirst(load(properties.elevation() == null ? null : properties.elevation().demDir()));
         this.openMeteoFallback = properties.elevation() != null && properties.elevation().openMeteoFallback();
         if (grids.isEmpty() && !openMeteoFallback) {
             log.error("공개DEM 이 없고 Open-Meteo 대체도 꺼져 있어서 경사를 계산할 수 없어요. "
@@ -51,7 +53,7 @@ public class ElevationService {
     }
 
     ElevationService(List<DemGrid> grids, OpenMeteoElevationClient openMeteo, boolean openMeteoFallback) {
-        this.grids = List.copyOf(grids);
+        this.grids = finestFirst(grids);
         this.openMeteo = openMeteo;
         this.openMeteoFallback = openMeteoFallback;
     }
@@ -94,6 +96,10 @@ public class ElevationService {
         return null;
     }
 
+    private static List<DemGrid> finestFirst(List<DemGrid> grids) {
+        return grids.stream().sorted(Comparator.comparingDouble(DemGrid::cellSize)).toList();
+    }
+
     private static List<DemGrid> load(String dir) {
         if (dir == null || dir.isBlank()) {
             log.info("공개DEM 폴더가 설정되지 않았어요.");
@@ -107,7 +113,7 @@ public class ElevationService {
         }
         List<DemGrid> loaded = new ArrayList<>();
         try (Stream<Path> files = Files.walk(folder)) {
-            for (Path f : files.filter(f -> f.getFileName().toString().toLowerCase().endsWith(".img")).sorted().toList()) {
+            for (Path f : files.filter(ElevationService::isDem).sorted().toList()) {
                 try {
                     DemGrid g = DemGrid.read(f);
                     loaded.add(g);
@@ -120,5 +126,10 @@ public class ElevationService {
             log.warn("공개DEM 폴더 {} 를 읽지 못했어요: {}", folder, e.getMessage());
         }
         return List.copyOf(loaded);
+    }
+
+    private static boolean isDem(Path file) {
+        String name = file.getFileName().toString().toLowerCase();
+        return name.endsWith(".img") || name.endsWith(".asc");
     }
 }
