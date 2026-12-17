@@ -91,6 +91,7 @@ class OsmBarriersTest {
                 {"type":"way","id":5,"geometry":[{"lat":37.4400,"lon":126.9},{"lat":37.4400,"lon":126.9}],"tags":{"highway":"steps"}},
                 {"type":"way","id":6,"geometry":[{"lat":37.4600,"lon":126.9},{"lat":37.4600,"lon":126.9}],"tags":{"highway":"steps"}},
                 {"type":"way","id":7,"geometry":[{"lat":37.4600,"lon":126.9},{"lat":37.4600,"lon":126.9}],"tags":{"highway":"steps","name":"역 앞 계단"}},
+                {"type":"way","id":9,"geometry":[{"lat":37.4600,"lon":126.9},{"lat":37.4600,"lon":126.9}],"tags":{"highway":"steps","name":"한남정맥"}},
                 {"type":"way","id":8,"geometry":[{"lat":37.5000,"lon":126.9},{"lat":37.5000,"lon":126.9}],"tags":{"highway":"steps"}},
                 {"type":"relation","id":20,"tags":{"leisure":"park","name":"자유공원"},"members":[
                   {"type":"way","geometry":[{"lat":37.4090,"lon":126.89},{"lat":37.4090,"lon":126.95},{"lat":37.4190,"lon":126.95}]},
@@ -110,7 +111,7 @@ class OsmBarriersTest {
         List<String> names = StairNames.fill(OsmBarriers.parse(json), json, footbridges).stream()
                 .map(OsmBarriers.Item::placeName).toList();
         assertEquals(List.of("진흥 육교 근처 계단", "자유공원 계단", "대림대학교 홍지관 근처 계단", "농수산물시장 정류장 근처 계단",
-                "관양로 근처 계단", "관악산 산길 계단", "역 앞 계단", "이름 없는 계단"), names);
+                "관양로 근처 계단", "관악산 산길 계단", "역 앞 계단", "관악산 산길 계단", "이름 없는 계단"), names);
     }
 
     @Test

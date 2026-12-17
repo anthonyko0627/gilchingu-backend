@@ -76,7 +76,7 @@ public final class OsmBarriers {
             String name = blankToNull(tags.path("name").asText(""));
 
             if ("steps".equals(highway)) {
-                items.add(new Item(osmId, BarrierType.STAIRS, name == null ? StairNames.UNNAMED : name, lat, lng, stairsDetail(tags, osmId), true, line));
+                items.add(new Item(osmId, BarrierType.STAIRS, StairNames.nameOrUnnamed(name), lat, lng, stairsDetail(tags, osmId), true, line));
             } else if ("elevator".equals(highway)) {
                 items.add(new Item(osmId, BarrierType.ELEVATOR, elevatorName(name, tags), lat, lng, elevatorDetail(tags, osmId),
                         elevatorAvailable(tags)));
