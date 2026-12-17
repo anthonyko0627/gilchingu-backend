@@ -4,11 +4,14 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.MissingNode;
 import com.gilchingu.common.ApiException;
 import com.gilchingu.common.Decimals;
 import com.gilchingu.config.GilchinguProperties;
@@ -17,6 +20,8 @@ import com.gilchingu.route.LatLng;
 
 @Service
 public class BarrierService {
+
+    private static final Logger log = LoggerFactory.getLogger(BarrierService.class);
 
     private final BarrierRepository repository;
     private final GilchinguProperties properties;
@@ -107,8 +112,25 @@ public class BarrierService {
      */
     public List<OsmBarriers.Item> fetchOsm() {
         double[] box = region.box();
-        JsonNode json = overpass.query(OsmBarriers.query(box[0], box[1], box[2], box[3]));
-        return ElevatorNames.fill(OsmBarriers.parse(json), json, footbridges.all());
+        List<OsmBarriers.Item> items = OsmBarriers.parse(
+                        overpass.query(OsmBarriers.query(box[0], box[1], box[2], box[3]))).stream()
+                .filter(i -> region.contains(i.lat(), i.lng()))
+                .toList();
+        return ElevatorNames.fill(items, landmarks(items), footbridges.all());
+    }
+
+    /** 이름 없는 엘리베이터 주변 시설. 이름은 없어도 되는 정보라, 못 받으면 장벽만이라도 넣는다 */
+    private JsonNode landmarks(List<OsmBarriers.Item> items) {
+        List<OsmBarriers.Item> unnamed = items.stream().filter(ElevatorNames::unnamed).toList();
+        if (unnamed.isEmpty()) {
+            return MissingNode.getInstance();
+        }
+        try {
+            return overpass.query(ElevatorNames.query(unnamed));
+        } catch (ApiException e) {
+            log.warn("엘리베이터 주변 시설을 받지 못해 육교 이름만 붙여요.");
+            return MissingNode.getInstance();
+        }
     }
 
     /**

@@ -26,10 +26,31 @@ final class ElevatorNames {
     private record Landmark(String name, LatLng point, boolean station) {
     }
 
+    /** 이 엘리베이터들 주변에서 이름으로 쓸 시설을 찾는 Overpass 질의 */
+    static String query(List<OsmBarriers.Item> elevators) {
+        StringBuilder q = new StringBuilder("[out:json][timeout:60];(");
+        for (OsmBarriers.Item e : elevators) {
+            String[] id = e.osmId().split("/"); // node/123
+            q.append(id[0]).append('(').append(id[1]).append(");");
+        }
+        return q.append(")->.e;(")
+                .append("node[\"railway\"=\"station\"][\"name\"](around.e:150);")
+                .append("node[\"highway\"=\"bus_stop\"][\"name\"](around.e:100);")
+                .append("nwr[\"building\"][\"name\"](around.e:100);")
+                .append("nwr[\"amenity\"=\"townhall\"][\"name\"](around.e:100);")
+                .append("way[\"bridge\"][\"name\"](around.e:100);")
+                .append(");out tags center;").toString();
+    }
+
+    static boolean unnamed(OsmBarriers.Item i) {
+        return i.type() == BarrierType.ELEVATOR && OsmBarriers.UNNAMED_ELEVATOR.equals(i.placeName());
+    }
+
+    /** @param json {@link #query} 의 응답 */
     static List<OsmBarriers.Item> fill(List<OsmBarriers.Item> items, JsonNode json, List<Footbridge> footbridges) {
         List<Landmark> landmarks = landmarks(json);
         return items.stream().map(i -> {
-            if (i.type() != BarrierType.ELEVATOR || !OsmBarriers.UNNAMED_ELEVATOR.equals(i.placeName())) {
+            if (!unnamed(i)) {
                 return i;
             }
             String name = nameFor(new LatLng(i.lat(), i.lng()), landmarks, footbridges);

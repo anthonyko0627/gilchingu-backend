@@ -414,6 +414,9 @@ class ApiFlowTest {
                 + "{\"type\":\"way\",\"id\":4,\"center\":{\"lat\":37.5665,\"lon\":126.978},\"tags\":{\"highway\":\"steps\"}}"
                 + "]}";
         when(overpass.query(anyString())).thenReturn(json.readTree(osm));
+        // 이름용 주변 시설 조회가 실패해도 장벽은 들어간다
+        when(overpass.query(org.mockito.ArgumentMatchers.contains("around.e"))).thenThrow(new com.gilchingu.common.ApiException(
+                org.springframework.http.HttpStatus.BAD_GATEWAY, "OSM_FETCH_FAILED", "붐빔"));
 
         mvc.perform(auth(post("/api/admin/barriers/import-osm"), login("user-token")))
                 .andExpect(status().isForbidden());

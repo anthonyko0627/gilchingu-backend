@@ -70,8 +70,7 @@ class OsmBarriersTest {
                 {"type":"node","id":6,"lat":37.4110,"lon":126.9,"tags":{"railway":"station","name":"석수"}},
                 {"type":"node","id":7,"lat":37.4101,"lon":126.9,"tags":{"highway":"bus_stop","name":"정류장"}},
                 {"type":"way","id":8,"center":{"lat":37.4201,"lon":126.9},"tags":{"building":"yes","name":"906동"}},
-                {"type":"way","id":9,"center":{"lat":37.4205,"lon":126.9},"tags":{"building":"yes","name":"봉성빌딩"}},
-                {"type":"node","id":1,"lat":37.4000,"lon":126.9,"tags":{"highway":"elevator"}}
+                {"type":"way","id":9,"center":{"lat":37.4205,"lon":126.9},"tags":{"building":"yes","name":"봉성빌딩"}}
                 ]}""");
         List<Footbridge> footbridges = List.of(
                 new Footbridge("진흥 육교", Footbridge.Access.ELEVATOR, new com.gilchingu.route.LatLng(37.4003, 126.9)));
