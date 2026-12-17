@@ -148,9 +148,10 @@ public class RouteService {
         int interval = properties.elevation().sampleIntervalM();
         List<LatLng> samples = GeoUtils.resample(r.path(), interval);
         // 다리·지하보도 위에서는 땅 높이 대신 앞뒤를 곧게 잇는다
-        List<Double> elevations = StructureLeveler.level(elevationClient.elevations(samples), interval,
-                GeoUtils.length(r.path()), r.structures());
-        SlopeAnalyzer.Result slope = SlopeAnalyzer.analyze(samples, elevations, classifier, verified,
+        double[] along = GeoUtils.resampledDistances(samples.size(), interval, GeoUtils.length(r.path()));
+        List<Double> elevations = StructureLeveler.level(elevationClient.elevations(samples), along, r.structures());
+        SlopeAnalyzer.Result slope = SlopeAnalyzer.analyze(samples, along, elevations,
+                properties.elevation().slopeWindowM(), classifier, c.maxSlopeLevelOrDefault(), verified,
                 barrierConfig.nearRouteM());
         RouteBarrierAnalyzer.Result found = RouteBarrierAnalyzer.analyze(r, barriers,
                 new RouteBarrierAnalyzer.Condition(c.avoidStairsOrDefault(), c.avoidCurbOrDefault(),

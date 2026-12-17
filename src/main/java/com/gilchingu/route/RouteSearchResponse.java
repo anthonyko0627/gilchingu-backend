@@ -42,8 +42,9 @@ public record RouteSearchResponse(boolean noMatchingRoute, List<Route> routes) {
     /**
      * 경사 구간. estimated 가 true 이면 고도 데이터로 추정한 값,
      * false 이면 실측·제보로 확인된 경사가 들어간 구간이다.
+     * caution 이 true 이면 평균으로는 이동 조건에 맞지만, 짧게 재면 조건보다 가파르게 나온 구간이다 (짧은 급경사일 수 있음).
      */
-    public record Section(int level, int distanceM, boolean estimated) {
+    public record Section(int level, int distanceM, boolean estimated, boolean caution) {
     }
 
     /** 구간 안내 문장 (T맵 안내 문구) */

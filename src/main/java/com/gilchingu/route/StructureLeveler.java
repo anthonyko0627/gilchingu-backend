@@ -22,19 +22,14 @@ public final class StructureLeveler {
     }
 
     /**
-     * @param intervalM samples 를 만든 간격 ({@link GeoUtils#resample})
-     * @param totalM    경로 전체 길이(path 를 따라 잰 거리)
+     * @param along 고도를 잰 점마다 출발지에서 걸어온 거리(m) ({@link GeoUtils#resampledDistances})
      */
-    public static List<Double> level(List<Double> elevations, double intervalM, double totalM,
-                                     List<Structure> structures) {
+    public static List<Double> level(List<Double> elevations, double[] along, List<Structure> structures) {
         if (structures == null || structures.isEmpty() || elevations.size() < 2) {
             return elevations;
         }
         int n = elevations.size();
-        double[] along = new double[n];
-        for (int i = 0; i < n; i++) {
-            along[i] = Math.min(i * intervalM, totalM);
-        }
+        double totalM = along[n - 1];
         List<Double> result = new ArrayList<>(elevations);
         for (Structure s : structures) {
             double margin = s.spansOver() ? SPAN_MARGIN_M : 0;

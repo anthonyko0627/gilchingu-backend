@@ -189,7 +189,9 @@ class RouteBarrierTest {
         samples.forEach(p -> flat.add(10.0));
         // 200m 지점을 실측해 보니 10% 경사
         List<SlopeAnalyzer.VerifiedPoint> verified = List.of(new SlopeAnalyzer.VerifiedPoint(north(212, 3), 10));
-        SlopeAnalyzer.Result r = SlopeAnalyzer.analyze(samples, flat, classifier, verified, 15);
+        SlopeAnalyzer.Result r = SlopeAnalyzer.analyze(samples,
+                GeoUtils.resampledDistances(samples.size(), 25, GeoUtils.length(List.of(start, end))), flat, 90, classifier, 3,
+                verified, 15);
         assertEquals(4, r.maxLevel());
         assertEquals(3, r.sections().size());
         assertTrue(r.sections().get(0).estimated());

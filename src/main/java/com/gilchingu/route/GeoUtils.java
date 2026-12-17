@@ -97,6 +97,15 @@ public final class GeoUtils {
         return path.get(path.size() - 1);
     }
 
+    /** {@link #resample} 로 찍은 점마다 처음부터 걸어온 거리(m). 마지막 점은 totalM */
+    public static double[] resampledDistances(int count, double intervalM, double totalM) {
+        double[] along = new double[count];
+        for (int i = 0; i < count; i++) {
+            along[i] = i == count - 1 ? totalM : Math.min(i * intervalM, totalM);
+        }
+        return along;
+    }
+
     public static List<LatLng> resample(List<LatLng> path, double intervalM) {
         List<LatLng> result = new ArrayList<>();
         if (path.isEmpty()) {

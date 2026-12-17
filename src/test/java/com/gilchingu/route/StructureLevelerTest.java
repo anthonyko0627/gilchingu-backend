@@ -17,7 +17,7 @@ class StructureLevelerTest {
     void 다리_위는_강바닥_대신_앞뒤_높이를_곧게_잇는다() {
         // 25m 간격, 0~300m. 100~200m 가 다리(강바닥이 10m 낮음)
         List<Double> dem = List.of(30.0, 30.0, 30.0, 30.0, 25.0, 20.0, 20.0, 20.0, 25.0, 32.0, 32.0, 32.0, 32.0);
-        List<Double> out = StructureLeveler.level(dem, 25, 300, List.of(new Structure("1", 100, 200)));
+        List<Double> out = StructureLeveler.level(dem, GeoUtils.resampledDistances(dem.size(), 25, 300), List.of(new Structure("1", 100, 200)));
         // 다리는 앞뒤로 45m 넓혀서: 55m 앞(50m 지점, 30) ~ 245m 뒤(250m 지점, 32)
         assertEquals(30.0, out.get(2), 1e-9);
         assertEquals(31.0, out.get(6), 1e-9); // 150m: 가운데
@@ -31,14 +31,14 @@ class StructureLevelerTest {
     @Test
     void 지하보도는_넓히지_않고_그_구간만_잇는다() {
         List<Double> dem = List.of(10.0, 10.0, 14.0, 10.0, 10.0);
-        List<Double> out = StructureLeveler.level(dem, 25, 100, List.of(new Structure("14", 30, 70)));
+        List<Double> out = StructureLeveler.level(dem, GeoUtils.resampledDistances(dem.size(), 25, 100), List.of(new Structure("14", 30, 70)));
         assertEquals(List.of(10.0, 10.0, 10.0, 10.0, 10.0), out);
     }
 
     @Test
     void 경로_시작이_다리_위면_반대쪽_높이로_평평하게() {
         List<Double> dem = List.of(5.0, 5.0, 5.0, 20.0, 20.0);
-        List<Double> out = StructureLeveler.level(dem, 25, 100, List.of(new Structure("1", 0, 10)));
+        List<Double> out = StructureLeveler.level(dem, GeoUtils.resampledDistances(dem.size(), 25, 100), List.of(new Structure("1", 0, 10)));
         assertEquals(List.of(20.0, 20.0, 20.0, 20.0, 20.0), out);
     }
 
