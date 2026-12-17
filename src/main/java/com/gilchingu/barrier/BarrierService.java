@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.gilchingu.common.ApiException;
 import com.gilchingu.common.Decimals;
 import com.gilchingu.config.GilchinguProperties;
@@ -21,9 +22,11 @@ public class BarrierService {
     private final GilchinguProperties properties;
     private final OverpassClient overpass;
     private final com.gilchingu.area.ServiceRegion region;
+    private final Footbridges footbridges;
 
     public BarrierService(BarrierRepository repository, GilchinguProperties properties, OverpassClient overpass,
-                          com.gilchingu.area.ServiceRegion region) {
+                          com.gilchingu.area.ServiceRegion region, Footbridges footbridges) {
+        this.footbridges = footbridges;
         this.region = region;
         this.repository = repository;
         this.properties = properties;
@@ -104,7 +107,8 @@ public class BarrierService {
      */
     public List<OsmBarriers.Item> fetchOsm() {
         double[] box = region.box();
-        return OsmBarriers.parse(overpass.query(OsmBarriers.query(box[0], box[1], box[2], box[3])));
+        JsonNode json = overpass.query(OsmBarriers.query(box[0], box[1], box[2], box[3]));
+        return ElevatorNames.fill(OsmBarriers.parse(json), json, footbridges.all());
     }
 
     /**

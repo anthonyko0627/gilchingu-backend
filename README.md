@@ -162,6 +162,9 @@ IntelliJ에서는 이 폴더를 열고 `GilchinguApplication`을 실행해도 �
 | POST | `/api/admin/barriers/import-osm` | OpenStreetMap 에서 안양 범위의 계단·엘리베이터·턱 가져오기. 결과 `{ stairs, elevators, curbs, deletedBefore }`. 전에 가져온 OSM 장벽만 새로 바뀜. 공용 서버가 붐비면 502 `OSM_FETCH_FAILED` (잠시 뒤 다시) |
 | GET · POST · DELETE | `/api/admin/verified-slopes` | 현장에서 잰 경사 |
 
+육교의 승강기·경사로 유무는 `src/main/resources/geo/anyang-footbridges.csv`(안양시 육교정보, 공공데이터포털 15025444)에서 읽어요. 반기마다 새 파일이 나오면 이 파일만 바꿔요.
+OpenStreetMap 에 없는 육교 엘리베이터 6곳은 `db/anyang-footbridge-elevators.csv` 를 관리자 CSV 올리기(`/api/admin/barriers/import`)로 넣어요.
+
 공공데이터 CSV 첫 줄은 `type,place_name,latitude,longitude,detail,available` 이에요. 자세한 내용은 작업 기록 11장을 봐요.
 
 ### 경로 검색 응답에서 알아둘 것

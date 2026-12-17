@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gilchingu.barrier.BarrierType;
+import com.gilchingu.barrier.Footbridge;
 import com.gilchingu.route.RouteBarrierAnalyzer.BarrierPoint;
 import com.gilchingu.route.RouteBarrierAnalyzer.Condition;
 import com.gilchingu.route.RouteSearchResponse.Route;
@@ -128,6 +129,46 @@ class RouteBarrierTest {
         assertTrue(b.warnings().contains("엘리베이터 고장·점검 1곳"));
 
         assertEquals(0, RouteBarrierAnalyzer.analyze(route, List.of(), relaxed, 15, 40).penaltyM());
+    }
+
+    private RouteBarrierAnalyzer.Result crossFootbridge(Footbridge.Access access, List<BarrierPoint> barriers, Condition c) {
+        // T맵은 육교 하나를 여러 구간으로 준다
+        TmapRoute route = straight(0, List.of(new TmapRoute.Facility("12", north(180, 0)),
+                new TmapRoute.Facility("12", north(200, 0)), new TmapRoute.Facility("12", north(220, 0))));
+        return RouteBarrierAnalyzer.analyze(route, barriers, c, 15, 40,
+                List.of(new Footbridge("시험 육교", access, north(200, 30))));
+    }
+
+    @Test
+    void 육교정보에_승강기가_있으면_벌점이_없다() {
+        RouteBarrierAnalyzer.Result r = crossFootbridge(Footbridge.Access.ELEVATOR, List.of(), strict);
+        assertEquals(0, r.penaltyM());
+        assertEquals(List.of(), r.warnings());
+        // 고장 제보가 있으면 그쪽을 믿는다
+        RouteBarrierAnalyzer.Result broken = crossFootbridge(Footbridge.Access.ELEVATOR,
+                List.of(barrier(9, BarrierType.ELEVATOR, north(210, 20), false)), strict);
+        assertEquals(RouteBarrierAnalyzer.NO_ELEVATOR_PENALTY_M, broken.penaltyM());
+        assertEquals(List.of("엘리베이터 고장·점검 1곳"), broken.warnings());
+    }
+
+    @Test
+    void 경사로_육교는_벌점_없이_경사도를_모른다고_알린다() {
+        RouteBarrierAnalyzer.Result r = crossFootbridge(Footbridge.Access.RAMP, List.of(), strict);
+        assertEquals(0, r.penaltyM());
+        assertFalse(r.violatesCondition());
+        assertEquals(List.of("경사로로 건너는 육교 1곳 (경사도 확인 안 됨)"), r.warnings());
+    }
+
+    @Test
+    void 승강기도_경사로도_없는_육교는_계단_한_곳으로_센다() {
+        RouteBarrierAnalyzer.Result r = crossFootbridge(Footbridge.Access.NONE, List.of(), strict);
+        assertEquals(1, r.stairsCount());
+        assertTrue(r.violatesCondition());
+        assertEquals(RouteBarrierAnalyzer.NO_ELEVATOR_PENALTY_M, r.penaltyM()); // 구간이 셋이어도 육교는 하나
+        assertEquals(List.of("계단 1곳 포함", "엘리베이터·경사로 없는 육교 1곳"), r.warnings());
+        // 그 육교의 계단을 이미 셌으면 더하지 않는다
+        assertEquals(1, crossFootbridge(Footbridge.Access.NONE,
+                List.of(barrier(1, BarrierType.STAIRS, north(170, 3), true)), strict).stairsCount());
     }
 
     @Test
